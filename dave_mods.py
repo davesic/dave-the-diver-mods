@@ -6,7 +6,7 @@ Dave the Diver — панель модов.
   * Это окно пишет BepInEx/config/dave_toggles.ini — плагин перечитывает его
     каждые полсекунды, поэтому всё срабатывает прямо во время игры.
   * Деньги отправляются командой через BepInEx/config/dave_commands.txt.
-  * В игре работают хоткеи F5–F11 — окно само подхватит изменения.
+  * В игре работают хоткеи F4–F11 — окно само подхватит изменения.
 
 Запуск: python dave_mods.py   (только стандартный Python, без pip)
 """
@@ -26,7 +26,7 @@ SETTINGS_FILE = APP_DIR / "settings.json"
 DEFAULT_GAME_DIR = r"D:\Steam\steamapps\common\Dave the Diver"
 STEAM_APP_ID = "1868140"
 GAME_EXE = "DaveTheDiver.exe"
-VERSION = "1.3"
+VERSION = "1.4"
 
 # --------------------------------------------------------------- оформление
 C = {
@@ -60,7 +60,14 @@ TOGGLES = [
     ("no_weight", "kg", "Без веса", "F6"),
     ("infinite_ammo", "∞", "Бесконечные патроны", "F7"),
     ("speed_enabled", "»", "Ускорение Дэйва", "F8"),
+    ("damage_enabled", "×", "Множитель урона", "F4"),
 ]
+
+# переключатель -> (ключ значения в ini, мин, макс, шаг, по умолчанию)
+SLIDERS = {
+    "speed_enabled": ("speed", 0.5, 5.0, 0.1, 1.5),
+    "damage_enabled": ("damage", 1.0, 10.0, 0.5, 2.0),
+}
 
 
 def rounded_rect(cv, x1, y1, x2, y2, r, **kw):
@@ -163,8 +170,9 @@ class Slider(tk.Canvas):
         x = self._x(self.value)
         rounded_rect(self, self.pad, y - 3, max(self.pad + 6, x), y + 3, 3, fill=col, outline="")
         # отметки
-        for mark in (1, 2, 3, 4, 5):
-            if self.vmin <= mark <= self.vmax:
+        import math
+        for mark in range(math.ceil(self.vmin), math.floor(self.vmax) + 1):
+            if mark > self.vmin:
                 mx = self._x(mark)
                 self.create_line(mx, y + 8, mx, y + 12, fill=C["line"])
         self.create_oval(x - 9, y - 9, x + 9, y + 9, fill=C["knob"], outline=col, width=3)
@@ -247,7 +255,9 @@ class App(tk.Tk):
         self.settings = load_json(SETTINGS_FILE)
         self.game_dir = self.settings.get("game_dir", DEFAULT_GAME_DIR)
         self.toggles = {}
-        self.speed = 1.5
+        self.values = {k: v[4] for k, v in SLIDERS.items()}
+        self.sliders = {}
+        self.slider_labels = {}
         self._ini_mtime = None
         self._pending_gold = 0
         self._running = False
@@ -352,7 +362,7 @@ class App(tk.Tk):
 
     def _build_mods(self):
         rows = len(TOGGLES)
-        card = Card(self, "Погружение", self.WIDTH - 24, 64 + rows * 46 + 36)
+        card = Card(self, "Погружение", self.WIDTH - 24, 64 + rows * 46 + len(SLIDERS) * 40)
         card.pack(padx=12, pady=(6, 6))
         b = card.body
         for i, (key, icon, label, hk) in enumerate(TOGGLES):
@@ -369,16 +379,19 @@ class App(tk.Tk):
             badge = tk.Label(row, text=hk, bg=C["card_hi"], fg=C["muted"], font=(FONT, 8, "bold"), padx=6, pady=1)
             badge.pack(side="right", padx=10)
             self.toggles[key] = tg
-            if key == "speed_enabled":
+            if key in SLIDERS:
+                vkey, vmin, vmax, step, default = SLIDERS[key]
                 srow = tk.Frame(b, bg=C["card"])
                 srow.grid(row=i * 2 + 1, column=0, sticky="ew", pady=(0, 2))
-                self.speed_label = tk.Label(srow, text="x1.5", bg=C["card"], fg=C["accent"], font=F_H, width=5)
-                self.speed_label.pack(side="right")
-                self.slider = Slider(srow, self.WIDTH - 24 - 36 - 70, 0.5, 5.0, 0.1, 1.5,
-                                     command=self.on_speed_release)
-                self.slider.pack(side="left", padx=(36, 0))
-                self.slider.bind("<B1-Motion>", lambda e: (self.slider._drag(e), self._speed_preview()), add="")
-                self.slider.bind("<Button-1>", lambda e: (self.slider._drag(e), self._speed_preview()), add="")
+                lbl = tk.Label(srow, text=f"x{default:.1f}", bg=C["card"], fg=C["accent"], font=F_H, width=5)
+                lbl.pack(side="right")
+                sl = Slider(srow, self.WIDTH - 24 - 36 - 70, vmin, vmax, step, default,
+                            command=lambda v, k=key: self.on_slider_release(k))
+                sl.pack(side="left", padx=(36, 0))
+                sl.bind("<B1-Motion>", lambda e, k=key: (self.sliders[k]._drag(e), self._slider_preview(k)), add="")
+                sl.bind("<Button-1>", lambda e, k=key: (self.sliders[k]._drag(e), self._slider_preview(k)), add="")
+                self.sliders[key] = sl
+                self.slider_labels[key] = lbl
 
     def _build_nav(self):
         card = Card(self, "Навигация", self.WIDTH - 24, 172, accent="#b48cff")
@@ -495,12 +508,13 @@ class App(tk.Tk):
         on = lambda k: d.get(k, "0").lower() in ("1", "true", "on", "yes")
         for key, tg in self.toggles.items():
             tg.set(on(key))
-        try:
-            self.speed = max(0.5, min(5.0, float(d.get("speed", "1.5").replace(",", "."))))
-        except ValueError:
-            self.speed = 1.5
-        self.slider.set(self.speed)
-        self._speed_preview()
+        for key, (vkey, vmin, vmax, step, default) in SLIDERS.items():
+            try:
+                v = max(vmin, min(vmax, float(d.get(vkey, str(default)).replace(",", "."))))
+            except ValueError:
+                v = default
+            self.sliders[key].set(v)
+            self._slider_preview(key)
         try:
             self._ini_mtime = self.ini_path.stat().st_mtime
         except OSError:
@@ -511,7 +525,8 @@ class App(tk.Tk):
             messagebox.showerror("Ошибка", f"Не нашёл {GAME_EXE} в папке игры.\nУкажите папку внизу окна.")
             return
         lines = [f"{k}={1 if tg.value else 0}" for k, tg in self.toggles.items()]
-        lines.append(f"speed={self.speed:.2f}")
+        for key, (vkey, *_rest) in SLIDERS.items():
+            lines.append(f"{vkey}={self.values[key]:.2f}")
         try:
             write_atomic(self.ini_path, "\n".join(lines) + "\n")
             self._ini_mtime = self.ini_path.stat().st_mtime
@@ -519,17 +534,19 @@ class App(tk.Tk):
             messagebox.showerror("Ошибка", f"Не удалось сохранить настройки:\n{e}")
 
     def on_toggle(self, key, value):
-        if key == "speed_enabled":
-            self.slider.set_enabled(value)
+        if key in self.sliders:
+            self.sliders[key].set_enabled(value)
         self.save_ini()
 
-    def _speed_preview(self):
-        self.speed = round(self.slider.value, 1)
-        self.speed_label.config(text=f"x{self.speed:.1f}")
-        self.slider.set_enabled(self.toggles["speed_enabled"].value)
+    def _slider_preview(self, key):
+        step = SLIDERS[key][3]
+        v = round(round(self.sliders[key].value / step) * step, 2)
+        self.values[key] = v
+        self.slider_labels[key].config(text=f"x{v:.1f}")
+        self.sliders[key].set_enabled(self.toggles[key].value)
 
-    def on_speed_release(self, value):
-        self._speed_preview()
+    def on_slider_release(self, key):
+        self._slider_preview(key)
         self.save_ini()
 
     # ---------- деньги

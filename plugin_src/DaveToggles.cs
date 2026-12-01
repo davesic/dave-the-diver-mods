@@ -1,8 +1,8 @@
-// Dave Toggles 1.3 — BepInEx 5 плагин для Dave the Diver.
+// Dave Toggles 1.4 — BepInEx 5 плагин для Dave the Diver.
 //
 // Настройки: BepInEx/config/dave_toggles.ini (пишет Python UI, плагин перечитывает каждые 0.5 с)
 // Команды:   BepInEx/config/dave_commands.txt (например add_gold=10000; выполняется и удаляется)
-// Хоткеи в игре: F5 кислород, F6 вес, F7 патроны, F8 ускорение,
+// Хоткеи в игре: F4 урон, F5 кислород, F6 вес, F7 патроны, F8 ускорение,
 //                F9 к цели квеста, F10 к фото-точке, F11 назад.
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ using UnityEngine;
 
 namespace DaveToggles
 {
-    [BepInPlugin(GUID, "Dave Toggles", "1.3.0")]
+    [BepInPlugin(GUID, "Dave Toggles", "1.4.0")]
     public class Plugin : BaseUnityPlugin
     {
         public const string GUID = "local.dave.toggles";
@@ -26,6 +26,9 @@ namespace DaveToggles
         internal static bool InfiniteOxygen, NoWeight, InfiniteAmmo, SpeedEnabled;
         internal static float SpeedValue = 1.5f;
         internal static float SpeedMultiplier => SpeedEnabled ? SpeedValue : 1f;
+        internal static bool DamageEnabled;
+        internal static float DamageValue = 2f;
+        internal static float DamageMultiplier => DamageEnabled ? DamageValue : 1f;
 
         static string _iniPath, _cmdPath;
         static DateTime _iniStamp = DateTime.MinValue;
@@ -50,7 +53,7 @@ namespace DaveToggles
             foreach (var t in new[] {
                 typeof(Patch_BreathUpdate), typeof(Patch_BreathHandlerUpdate),
                 typeof(Patch_CheckOverloaded), typeof(Patch_RefreshOverweight),
-                typeof(Patch_DecreaseBullet), typeof(Patch_MoveSpeed) })
+                typeof(Patch_DecreaseBullet), typeof(Patch_MoveSpeed), typeof(Patch_Damage) })
             {
                 try { h.CreateClassProcessor(t).Patch(); }
                 catch (Exception e) { Log.LogError("Не удалось применить " + t.Name + ": " + e.Message); }
@@ -105,6 +108,7 @@ namespace DaveToggles
                 case "infinite_oxygen": InfiniteOxygen = !InfiniteOxygen; Toast("Кислород: " + OnOff(InfiniteOxygen)); break;
                 case "no_weight": NoWeight = !NoWeight; _weightDirty = true; Toast("Без веса: " + OnOff(NoWeight)); break;
                 case "infinite_ammo": InfiniteAmmo = !InfiniteAmmo; Toast("Патроны: " + OnOff(InfiniteAmmo)); break;
+                case "damage_enabled": DamageEnabled = !DamageEnabled; Toast("Урон x" + DamageValue.ToString("0.0", Inv) + ": " + OnOff(DamageEnabled)); break;
                 case "speed_enabled": SpeedEnabled = !SpeedEnabled; Toast("Ускорение x" + SpeedValue.ToString("0.0", Inv) + ": " + OnOff(SpeedEnabled)); break;
             }
             SaveIni();
@@ -121,7 +125,9 @@ namespace DaveToggles
                     "no_weight=" + (NoWeight ? 1 : 0) + "\n" +
                     "infinite_ammo=" + (InfiniteAmmo ? 1 : 0) + "\n" +
                     "speed_enabled=" + (SpeedEnabled ? 1 : 0) + "\n" +
-                    "speed=" + SpeedValue.ToString("0.00", Inv) + "\n";
+                    "speed=" + SpeedValue.ToString("0.00", Inv) + "\n" +
+                    "damage_enabled=" + (DamageEnabled ? 1 : 0) + "\n" +
+                    "damage=" + DamageValue.ToString("0.00", Inv) + "\n";
                 File.WriteAllText(_iniPath, text);
                 _iniStamp = File.GetLastWriteTimeUtc(_iniPath);
             }
@@ -151,6 +157,14 @@ namespace DaveToggles
                 if (d.TryGetValue("speed", out var s) && float.TryParse(s.Replace(',', '.'), NumberStyles.Float, Inv, out var f))
                     sv = Mathf.Clamp(f, 0.5f, 5f);
 
+                bool dmg = B("damage_enabled");
+                float dv = DamageValue;
+                if (d.TryGetValue("damage", out var ds) && float.TryParse(ds.Replace(',', '.'), NumberStyles.Float, Inv, out var df))
+                    dv = Mathf.Clamp(df, 1f, 10f);
+                if (dmg != DamageEnabled || Math.Abs(dv - DamageValue) > 0.001f || force)
+                    Log.LogInfo($"Множитель урона: {OnOff(dmg)} x{dv.ToString("0.00", Inv)}");
+                DamageEnabled = dmg; DamageValue = dv;
+
                 if (w != NoWeight) _weightDirty = true;
                 if (force || oxy != InfiniteOxygen || w != NoWeight || ammo != InfiniteAmmo || spd != SpeedEnabled || Math.Abs(sv - SpeedValue) > 0.001f)
                     Log.LogInfo($"Настройки: кислород={OnOff(oxy)}, вес={OnOff(w)}, патроны={OnOff(ammo)}, ускорение={OnOff(spd)} x{sv.ToString("0.00", Inv)}");
@@ -166,6 +180,7 @@ namespace DaveToggles
     {
         static readonly (KeyCode legacy, string newKey, string setting)[] Map =
         {
+            (KeyCode.F4, "f4Key", "damage_enabled"),
             (KeyCode.F5, "f5Key", "infinite_oxygen"),
             (KeyCode.F6, "f6Key", "no_weight"),
             (KeyCode.F7, "f7Key", "infinite_ammo"),
@@ -199,6 +214,7 @@ namespace DaveToggles
                         UnityEngine.InputSystem.Controls.KeyControl k = null;
                         switch (newKey)
                         {
+                            case "f4Key": k = kb.f4Key; break;
                             case "f5Key": k = kb.f5Key; break;
                             case "f6Key": k = kb.f6Key; break;
                             case "f7Key": k = kb.f7Key; break;
@@ -606,6 +622,34 @@ namespace DaveToggles
                 var singleton = AccessTools.TypeByName("Singleton`1").MakeGenericType(igmT);
                 var igm = AccessTools.Property(singleton, "Instance").GetValue(null, null);
                 AccessTools.Method(igmT, "RefreshCameraBound")?.Invoke(igm, null);
+            }
+            catch { }
+        }
+    }
+
+    // ---------- Урон ----------
+
+    // Урон, который наносит Дэйв (гарпун, ружьё, нож и т.д.), умножается. Урон по самому Дэйву не трогаем.
+    [HarmonyPatch(typeof(Damageable), nameof(Damageable.TakeDamage))]
+    static class Patch_Damage
+    {
+        static void Prefix(Damageable __instance, ref AttackData data)
+        {
+            float mult = Plugin.DamageMultiplier;
+            if (mult == 1f || data.damage <= 0 || data.attacker == null) return;
+            try
+            {
+                var player = InGameManager.TryGetPlayerCharacter;
+                if (player == null) return;
+                var playerRoot = player.transform.root;
+                if (__instance.transform.root == playerRoot) return; // это сам Дэйв
+
+                Transform owner = null;
+                try { owner = data.attacker.GetOwnerTransform(); } catch { }
+                if (owner == null && data.attacker is Component c) owner = c.transform;
+                if (owner == null || owner.root != playerRoot) return; // бьёт не Дэйв
+
+                data.damage = Math.Max(1, Mathf.RoundToInt(data.damage * mult));
             }
             catch { }
         }
