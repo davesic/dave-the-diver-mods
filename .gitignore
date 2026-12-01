@@ -14,3 +14,4 @@ settings.json
 # Сборка плагина
 plugin_src/bin/
 plugin_src/obj/
+dave_mods/
