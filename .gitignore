@@ -14,3 +14,4 @@ settings.json
 # Plugin build output
 plugin_src/bin/
 plugin_src/obj/
+social-preview.png
