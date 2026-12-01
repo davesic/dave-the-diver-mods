@@ -259,7 +259,68 @@ class App(tk.Tk):
         self._build_footer()
 
         self.load_from_ini()
+        self._set_icon()
+        self.after(10, self._style_titlebar)
         self.poll()
+
+    # ---------- оформление окна
+    def _set_icon(self):
+        """Своя иконка вместо пёрышка Tk: голубой пузырь на тёмном фоне."""
+        size = 32
+        img = tk.PhotoImage(width=size, height=size)
+        bg, ring, fill, shine = C["bg"], C["accent"], "#0f5f8f", "#bff0ff"
+        rows = []
+        for y in range(size):
+            row = []
+            for x in range(size):
+                dx, dy = x - 15.5, y - 15.5
+                r = (dx * dx + dy * dy) ** 0.5
+                sx, sy = x - 11, y - 10
+                if r <= 11.5 and (sx * sx + sy * sy) <= 9:
+                    row.append(shine)
+                elif r <= 11.5:
+                    row.append(fill)
+                elif r <= 14:
+                    row.append(ring)
+                else:
+                    row.append(bg)
+            rows.append("{" + " ".join(row) + "}")
+        img.put(" ".join(rows))
+        self._icon = img
+        self.iconphoto(True, img)
+
+    def _style_titlebar(self):
+        """Windows 10/11: тёмная шапка окна в цвет приложения (DWM)."""
+        if not IS_WIN:
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+            self.update_idletasks()
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id()) or self.winfo_id()
+            dwm = ctypes.windll.dwmapi
+
+            def set_attr(attr, value):
+                v = ctypes.c_int(value)
+                return dwm.DwmSetWindowAttribute(wintypes.HWND(hwnd), ctypes.c_uint(attr),
+                                                 ctypes.byref(v), ctypes.sizeof(v))
+
+            def colorref(hex_color):  # "#RRGGBB" -> 0x00BBGGRR
+                r, g, b = int(hex_color[1:3], 16), int(hex_color[3:5], 16), int(hex_color[5:7], 16)
+                return (b << 16) | (g << 8) | r
+
+            # тёмный режим шапки (Win10 20H1+ = 20, старые сборки = 19)
+            if set_attr(20, 1) != 0:
+                set_attr(19, 1)
+            # цвет шапки, текста и рамки (Windows 11)
+            set_attr(35, colorref("#0b4a7a"))   # DWMWA_CAPTION_COLOR — как верх шапки приложения
+            set_attr(36, colorref(C["text"]))   # DWMWA_TEXT_COLOR
+            set_attr(34, colorref(C["line"]))   # DWMWA_BORDER_COLOR
+            # перерисовать рамку (на Win10 цвет обновляется после смены размера)
+            self.withdraw()
+            self.deiconify()
+        except Exception:
+            pass
 
     # ---------- пути
     @property
@@ -320,7 +381,7 @@ class App(tk.Tk):
                 self.slider.bind("<Button-1>", lambda e: (self.slider._drag(e), self._speed_preview()), add="")
 
     def _build_nav(self):
-        card = Card(self, "Навигация", self.WIDTH - 24, 152, accent="#b48cff")
+        card = Card(self, "Навигация", self.WIDTH - 24, 172, accent="#b48cff")
         card.pack(padx=12, pady=6)
         b = card.body
         row = tk.Frame(b, bg=C["card"])

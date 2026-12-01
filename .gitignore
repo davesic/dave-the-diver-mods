@@ -1,1 +1,16 @@
-dave_mods/
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+
+# Локальные настройки окна (путь к игре)
+settings.json
+
+# Сборка плагина
+plugin_src/bin/
+plugin_src/obj/
