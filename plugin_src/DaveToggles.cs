@@ -1,9 +1,11 @@
-// Dave Toggles 1.4 — BepInEx 5 плагин для Dave the Diver.
+// Dave Toggles 1.5 — a BepInEx 5 plugin for Dave the Diver (Mono build).
+// Author: davesic
 //
-// Настройки: BepInEx/config/dave_toggles.ini (пишет Python UI, плагин перечитывает каждые 0.5 с)
-// Команды:   BepInEx/config/dave_commands.txt (например add_gold=10000; выполняется и удаляется)
-// Хоткеи в игре: F4 урон, F5 кислород, F6 вес, F7 патроны, F8 ускорение,
-//                F9 к цели квеста, F10 к фото-точке, F11 назад.
+// Settings: BepInEx/config/dave_toggles.ini   (written by the Python panel, re-read every 0.5 s)
+// Commands: BepInEx/config/dave_commands.txt  (e.g. add_gold=10000 / teleport=quest; executed, then removed)
+// In-game hotkeys: F4 damage, F5 oxygen, F6 weight, F7 ammo, F8 speed,
+//                  F9 quest target, F10 photo spot, F11 go back.
+// In-game popups follow the panel language (lang=en|ru|uk in the ini).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -16,19 +18,18 @@ using UnityEngine;
 
 namespace DaveToggles
 {
-    [BepInPlugin(GUID, "Dave Toggles", "1.4.0")]
+    [BepInPlugin(GUID, "Dave Toggles", "1.5.0")]
     public class Plugin : BaseUnityPlugin
     {
         public const string GUID = "local.dave.toggles";
-        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        internal static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         internal static ManualLogSource Log;
-        internal static bool InfiniteOxygen, NoWeight, InfiniteAmmo, SpeedEnabled;
-        internal static float SpeedValue = 1.5f;
+        internal static bool InfiniteOxygen, NoWeight, InfiniteAmmo, SpeedEnabled, DamageEnabled;
+        internal static float SpeedValue = 1.5f, DamageValue = 2f;
         internal static float SpeedMultiplier => SpeedEnabled ? SpeedValue : 1f;
-        internal static bool DamageEnabled;
-        internal static float DamageValue = 2f;
         internal static float DamageMultiplier => DamageEnabled ? DamageValue : 1f;
+        internal static string Lang = "en";
 
         static string _iniPath, _cmdPath;
         static DateTime _iniStamp = DateTime.MinValue;
@@ -36,7 +37,7 @@ namespace DaveToggles
         static bool _weightDirty;
         static int _lastHotkeyFrame = -1;
 
-        // всплывающее сообщение в углу экрана
+        // popup message at the top of the screen
         static string _toast;
         static float _toastUntil;
         GUIStyle _toastStyle;
@@ -56,9 +57,9 @@ namespace DaveToggles
                 typeof(Patch_DecreaseBullet), typeof(Patch_MoveSpeed), typeof(Patch_Damage) })
             {
                 try { h.CreateClassProcessor(t).Patch(); }
-                catch (Exception e) { Log.LogError("Не удалось применить " + t.Name + ": " + e.Message); }
+                catch (Exception e) { Log.LogError("Failed to apply " + t.Name + ": " + e.Message); }
             }
-            Log.LogInfo("Dave Toggles загружен. Настройки: " + _iniPath);
+            Log.LogInfo("Dave Toggles loaded. Settings file: " + _iniPath);
         }
 
         void Update() { Tick(); }
@@ -73,7 +74,7 @@ namespace DaveToggles
                     _toastStyle = new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
                     _toastStyle.normal.textColor = Color.white;
                 }
-                GUI.Box(new Rect(Screen.width / 2f - 220, 40, 440, 50), _toast, _toastStyle);
+                GUI.Box(new Rect(Screen.width / 2f - 240, 40, 480, 50), _toast, _toastStyle);
             }
             catch { }
         }
@@ -82,10 +83,10 @@ namespace DaveToggles
         {
             _toast = msg;
             _toastUntil = Time.realtimeSinceStartup + 2.5f;
-            Log.LogInfo(msg);
+            Log.LogInfo("[popup] " + msg);
         }
 
-        // Вызывается из Update плагина и из Update игрока (на случай, если объект плагина отключён).
+        // Called from the plugin's Update and from the player's Update (in case the plugin object gets disabled).
         internal static void Tick()
         {
             if (Time.frameCount != _lastHotkeyFrame)
@@ -105,16 +106,16 @@ namespace DaveToggles
         {
             switch (key)
             {
-                case "infinite_oxygen": InfiniteOxygen = !InfiniteOxygen; Toast("Кислород: " + OnOff(InfiniteOxygen)); break;
-                case "no_weight": NoWeight = !NoWeight; _weightDirty = true; Toast("Без веса: " + OnOff(NoWeight)); break;
-                case "infinite_ammo": InfiniteAmmo = !InfiniteAmmo; Toast("Патроны: " + OnOff(InfiniteAmmo)); break;
-                case "damage_enabled": DamageEnabled = !DamageEnabled; Toast("Урон x" + DamageValue.ToString("0.0", Inv) + ": " + OnOff(DamageEnabled)); break;
-                case "speed_enabled": SpeedEnabled = !SpeedEnabled; Toast("Ускорение x" + SpeedValue.ToString("0.0", Inv) + ": " + OnOff(SpeedEnabled)); break;
+                case "infinite_oxygen": InfiniteOxygen = !InfiniteOxygen; Toast(L.T("oxygen") + ": " + L.OnOff(InfiniteOxygen)); break;
+                case "no_weight": NoWeight = !NoWeight; _weightDirty = true; Toast(L.T("weight") + ": " + L.OnOff(NoWeight)); break;
+                case "infinite_ammo": InfiniteAmmo = !InfiniteAmmo; Toast(L.T("ammo") + ": " + L.OnOff(InfiniteAmmo)); break;
+                case "speed_enabled": SpeedEnabled = !SpeedEnabled; Toast(L.T("speed") + " x" + SpeedValue.ToString("0.0", Inv) + ": " + L.OnOff(SpeedEnabled)); break;
+                case "damage_enabled": DamageEnabled = !DamageEnabled; Toast(L.T("damage") + " x" + DamageValue.ToString("0.0", Inv) + ": " + L.OnOff(DamageEnabled)); break;
             }
             SaveIni();
         }
 
-        static string OnOff(bool v) => v ? "ВКЛ" : "выкл";
+        static string OnOff(bool v) => v ? "on" : "off";
 
         static void SaveIni()
         {
@@ -125,13 +126,14 @@ namespace DaveToggles
                     "no_weight=" + (NoWeight ? 1 : 0) + "\n" +
                     "infinite_ammo=" + (InfiniteAmmo ? 1 : 0) + "\n" +
                     "speed_enabled=" + (SpeedEnabled ? 1 : 0) + "\n" +
-                    "speed=" + SpeedValue.ToString("0.00", Inv) + "\n" +
                     "damage_enabled=" + (DamageEnabled ? 1 : 0) + "\n" +
-                    "damage=" + DamageValue.ToString("0.00", Inv) + "\n";
+                    "speed=" + SpeedValue.ToString("0.00", Inv) + "\n" +
+                    "damage=" + DamageValue.ToString("0.00", Inv) + "\n" +
+                    "lang=" + Lang + "\n";
                 File.WriteAllText(_iniPath, text);
                 _iniStamp = File.GetLastWriteTimeUtc(_iniPath);
             }
-            catch (Exception e) { Log.LogWarning("Не удалось сохранить настройки: " + e.Message); }
+            catch (Exception e) { Log.LogWarning("Couldn't save settings: " + e.Message); }
         }
 
         static void ReloadIfChanged(bool force)
@@ -151,30 +153,65 @@ namespace DaveToggles
                     d[line.Substring(0, eq).Trim().ToLowerInvariant()] = line.Substring(eq + 1).Trim().ToLowerInvariant();
                 }
                 bool B(string k) => d.TryGetValue(k, out var v) && (v == "1" || v == "true" || v == "on" || v == "yes");
+                float F(string k, float cur, float min, float max) =>
+                    d.TryGetValue(k, out var s) && float.TryParse(s.Replace(',', '.'), NumberStyles.Float, Inv, out var f)
+                        ? Mathf.Clamp(f, min, max) : cur;
 
-                bool oxy = B("infinite_oxygen"), w = B("no_weight"), ammo = B("infinite_ammo"), spd = B("speed_enabled");
-                float sv = SpeedValue;
-                if (d.TryGetValue("speed", out var s) && float.TryParse(s.Replace(',', '.'), NumberStyles.Float, Inv, out var f))
-                    sv = Mathf.Clamp(f, 0.5f, 5f);
-
-                bool dmg = B("damage_enabled");
-                float dv = DamageValue;
-                if (d.TryGetValue("damage", out var ds) && float.TryParse(ds.Replace(',', '.'), NumberStyles.Float, Inv, out var df))
-                    dv = Mathf.Clamp(df, 1f, 10f);
-                if (dmg != DamageEnabled || Math.Abs(dv - DamageValue) > 0.001f || force)
-                    Log.LogInfo($"Множитель урона: {OnOff(dmg)} x{dv.ToString("0.00", Inv)}");
-                DamageEnabled = dmg; DamageValue = dv;
+                bool oxy = B("infinite_oxygen"), w = B("no_weight"), ammo = B("infinite_ammo"),
+                     spd = B("speed_enabled"), dmg = B("damage_enabled");
+                float sv = F("speed", SpeedValue, 0.5f, 5f), dv = F("damage", DamageValue, 1f, 10f);
+                string lang = d.TryGetValue("lang", out var lg) && (lg == "en" || lg == "ru" || lg == "uk") ? lg : Lang;
 
                 if (w != NoWeight) _weightDirty = true;
-                if (force || oxy != InfiniteOxygen || w != NoWeight || ammo != InfiniteAmmo || spd != SpeedEnabled || Math.Abs(sv - SpeedValue) > 0.001f)
-                    Log.LogInfo($"Настройки: кислород={OnOff(oxy)}, вес={OnOff(w)}, патроны={OnOff(ammo)}, ускорение={OnOff(spd)} x{sv.ToString("0.00", Inv)}");
-                InfiniteOxygen = oxy; NoWeight = w; InfiniteAmmo = ammo; SpeedEnabled = spd; SpeedValue = sv;
+                InfiniteOxygen = oxy; NoWeight = w; InfiniteAmmo = ammo;
+                SpeedEnabled = spd; SpeedValue = sv; DamageEnabled = dmg; DamageValue = dv; Lang = lang;
+                Log.LogInfo($"Settings: oxygen={OnOff(oxy)}, weight={OnOff(w)}, ammo={OnOff(ammo)}, " +
+                            $"speed={OnOff(spd)} x{sv.ToString("0.00", Inv)}, damage={OnOff(dmg)} x{dv.ToString("0.00", Inv)}, lang={lang}");
             }
-            catch (Exception e) { Log.LogWarning("Ошибка чтения настроек: " + e.Message); }
+            catch (Exception e) { Log.LogWarning("Couldn't read settings: " + e.Message); }
         }
     }
 
-    // ---------- Горячие клавиши ----------
+    // ---------- Localization of in-game popups ----------
+
+    static class L
+    {
+        // en / ru / uk
+        static readonly Dictionary<string, string[]> S = new Dictionary<string, string[]>
+        {
+            { "on",          new[] { "ON", "ВКЛ", "УВІМК" } },
+            { "off",         new[] { "off", "выкл", "вимк" } },
+            { "oxygen",      new[] { "Infinite oxygen", "Кислород", "Кисень" } },
+            { "weight",      new[] { "No weight limit", "Без веса", "Без ваги" } },
+            { "ammo",        new[] { "Infinite ammo", "Патроны", "Набої" } },
+            { "speed",       new[] { "Speed", "Ускорение", "Прискорення" } },
+            { "damage",      new[] { "Damage", "Урон", "Шкода" } },
+            { "gold",        new[] { "Gold: +{0}", "Золото: +{0}", "Золото: +{0}" } },
+            { "tp_dive",     new[] { "Teleport only works while diving", "Телепорт работает только в погружении", "Телепорт працює лише під час занурення" } },
+            { "tp_noback",   new[] { "Nowhere to go back to", "Некуда возвращаться", "Нема куди повертатися" } },
+            { "tp_back",     new[] { "Back where you were", "Вернулся назад", "Повернувся назад" } },
+            { "tp_quest",    new[] { "Quest target", "Цель квеста", "Ціль квесту" } },
+            { "tp_photo",    new[] { "Photo spot", "Фото-точка", "Фото-точка" } },
+            { "tp_noquest",  new[] { "No quest targets in this area", "Целей квеста в этой локации нет", "Цілей квесту в цій локації немає" } },
+            { "tp_nophoto",  new[] { "No photo spots in this area", "Фото-точек в этой локации нет", "Фото-точок у цій локації немає" } },
+            { "tp_already",  new[] { "{0}: you're already there", "{0}: вы уже на месте", "{0}: ви вже на місці" } },
+            { "tp_progress", new[] { "{0} {1}/{2} · {3} m", "{0} {1}/{2} · {3} м", "{0} {1}/{2} · {3} м" } },
+            { "tp_fail",     new[] { "Teleport failed (check the log)", "Телепорт не удался (см. лог)", "Телепорт не вдався (див. лог)" } },
+        };
+
+        static int Index => Plugin.Lang == "ru" ? 1 : Plugin.Lang == "uk" ? 2 : 0;
+
+        internal static string T(string key, params object[] args)
+        {
+            if (!S.TryGetValue(key, out var v)) return key;
+            var s = v[Index];
+            return args.Length == 0 ? s : string.Format(s, args);
+        }
+
+        internal static string OnOff(bool on) => T(on ? "on" : "off");
+    }
+
+    // ---------- Hotkeys ----------
 
     static class Hotkeys
     {
@@ -203,7 +240,7 @@ namespace DaveToggles
 
         static bool Pressed(KeyCode legacy, string newKey)
         {
-            // Новая Input System (игра использует её)
+            // New Input System (the game uses it)
             if (!_newBroken)
             {
                 try
@@ -228,7 +265,7 @@ namespace DaveToggles
                 }
                 catch (Exception) { _newBroken = true; }
             }
-            // Запасной вариант — старый Input
+            // Fallback: legacy Input
             if (!_legacyBroken)
             {
                 try { return Input.GetKeyDown(legacy); }
@@ -238,7 +275,7 @@ namespace DaveToggles
         }
     }
 
-    // ---------- Команды (деньги) ----------
+    // ---------- Commands (gold, teleport) ----------
 
     static class Commands
     {
@@ -258,12 +295,12 @@ namespace DaveToggles
                 var val = line.Substring(eq + 1).Trim();
                 if (key == "add_gold" && long.TryParse(val, out var amount))
                 {
-                    // сейв ещё не загружен (главное меню) — оставляем, попробуем позже
+                    // no save loaded yet (main menu): keep it and retry later
                     if (!AddGold((int)Math.Max(int.MinValue, Math.Min(int.MaxValue, amount)))) remaining.Add(line);
                 }
                 else if (key == "teleport")
                 {
-                    Teleport.Run(val.ToLowerInvariant()); // выполняется один раз, даже если целей нет
+                    Teleport.Run(val.ToLowerInvariant()); // runs once, even if there are no targets
                 }
             }
             try
@@ -285,20 +322,22 @@ namespace DaveToggles
                 var add = AccessTools.Method(commonDefine, "AddPlayerGoods");
                 var gold = Enum.Parse(goodsType, "gold");
                 add.Invoke(inst, new object[] { gold, amount, int.MaxValue, false });
-                Plugin.Toast("Золото: +" + amount.ToString("N0", CultureInfo.InvariantCulture).Replace(',', ' '));
+                Plugin.Toast(L.T("gold", amount.ToString("N0", CultureInfo.InvariantCulture).Replace(',', ' ')));
                 return true;
             }
             catch (Exception e)
             {
                 var inner = e is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : e;
-                Plugin.Log.LogDebug("Деньги пока не добавить (сейв не загружен?): " + inner.Message);
+                Plugin.Log.LogDebug("Can't add gold yet (no save loaded?): " + inner.Message);
                 return false;
             }
         }
     }
 
-    // ---------- Кислород ----------
+    // ---------- Oxygen ----------
 
+    // Before each "inhale" the game subtracts oxygen once if m_IsSetOxygen == false.
+    // Setting the flag up front skips the drain; the rest of the cycle (bubbles etc.) runs as usual.
     [HarmonyPatch]
     static class Patch_BreathUpdate
     {
@@ -309,6 +348,7 @@ namespace DaveToggles
         }
     }
 
+    // Every frame: tick the plugin (settings, hotkeys) and, when enabled, top oxygen back up after hits.
     [HarmonyPatch]
     static class Patch_BreathHandlerUpdate
     {
@@ -340,16 +380,17 @@ namespace DaveToggles
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Пополнение кислорода: " + e.Message);
+                Plugin.Log.LogWarning("Oxygen refill: " + e.Message);
                 _nextRefill = now + 10f;
             }
         }
     }
 
-    // ---------- Вес ----------
+    // ---------- Weight ----------
 
     static class Weight
     {
+        // Apply the change right away instead of waiting for the next pickup.
         internal static void Refresh()
         {
             try
@@ -361,10 +402,11 @@ namespace DaveToggles
                 if (inst == null) return;
                 AccessTools.Method(lootBoxType, "RefreshOverweight", Type.EmptyTypes)?.Invoke(inst, null);
             }
-            catch (Exception) { }
+            catch (Exception) { /* not diving: nothing to refresh */ }
         }
     }
 
+    // Allow picking things up at any weight.
     [HarmonyPatch]
     static class Patch_CheckOverloaded
     {
@@ -375,6 +417,7 @@ namespace DaveToggles
         }
     }
 
+    // No overweight slowdown/debuff: the game is told the weight is 0.
     [HarmonyPatch]
     static class Patch_RefreshOverweight
     {
@@ -385,8 +428,9 @@ namespace DaveToggles
         }
     }
 
-    // ---------- Патроны ----------
+    // ---------- Ammo ----------
 
+    // A shot from the player's gun doesn't use up ammo; the magazine is topped up to max.
     [HarmonyPatch]
     static class Patch_DecreaseBullet
     {
@@ -406,22 +450,22 @@ namespace DaveToggles
                     _maxAmmo = AccessTools.PropertyGetter(t, "m_MaxAmmo");
                     _updateAmmo = AccessTools.Method(t, "UpdateAmmo", new[] { typeof(int) });
                 }
-                if (!(bool)_isPlayer.Invoke(__instance, null)) return true;
+                if (!(bool)_isPlayer.Invoke(__instance, null)) return true; // enemies spend ammo as usual
                 int max = (int)_maxAmmo.Invoke(__instance, null);
                 if (max > 0) _updateAmmo.Invoke(__instance, new object[] { max });
                 return false;
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Бесконечные патроны: " + e.Message);
+                Plugin.Log.LogWarning("Infinite ammo: " + e.Message);
                 return true;
             }
         }
     }
 
-    // ---------- Скорость ----------
+    // ---------- Speed ----------
 
-    // Итоговая скорость плавания Дэйва умножается на множитель (кроме заскриптованных сцен).
+    // Dave's final swim speed is multiplied (except during scripted forced-speed scenes).
     [HarmonyPatch]
     static class Patch_MoveSpeed
     {
@@ -432,7 +476,35 @@ namespace DaveToggles
         }
     }
 
-    // ---------- Телепорт ----------
+    // ---------- Damage ----------
+
+    // Damage dealt by Dave (harpoon, gun, melee, etc.) is multiplied. Damage taken by Dave is untouched.
+    [HarmonyPatch(typeof(Damageable), nameof(Damageable.TakeDamage))]
+    static class Patch_Damage
+    {
+        static void Prefix(Damageable __instance, ref AttackData data)
+        {
+            float mult = Plugin.DamageMultiplier;
+            if (mult == 1f || data.damage <= 0 || data.attacker == null) return;
+            try
+            {
+                var player = InGameManager.TryGetPlayerCharacter;
+                if (player == null) return;
+                var playerRoot = player.transform.root;
+                if (__instance.transform.root == playerRoot) return; // that's Dave himself
+
+                Transform owner = null;
+                try { owner = data.attacker.GetOwnerTransform(); } catch { }
+                if (owner == null && data.attacker is Component c) owner = c.transform;
+                if (owner == null || owner.root != playerRoot) return; // not Dave's attack
+
+                data.damage = Math.Max(1, Mathf.RoundToInt(data.damage * mult));
+            }
+            catch { }
+        }
+    }
+
+    // ---------- Teleport ----------
 
     static class Teleport
     {
@@ -450,24 +522,24 @@ namespace DaveToggles
             try
             {
                 var player = GetPlayer();
-                if (player == null) { Plugin.Toast("Телепорт работает только в погружении"); return; }
+                if (player == null) { Plugin.Toast(L.T("tp_dive")); return; }
                 switch (what)
                 {
-                    case "quest": GoNext(player, CollectQuestTargets(), VisitedQuest, ref _questSignature, ref _lastQuestTime, "Цель квеста", "Целей квеста в этой локации нет"); break;
-                    case "photo": GoNext(player, CollectPhotoZones(), VisitedPhoto, ref _photoSignature, ref _lastPhotoTime, "Фото-точка", "Фото-точек в этой локации нет"); break;
+                    case "quest": GoNext(player, CollectQuestTargets(), VisitedQuest, ref _questSignature, ref _lastQuestTime, L.T("tp_quest"), L.T("tp_noquest")); break;
+                    case "photo": GoNext(player, CollectPhotoZones(), VisitedPhoto, ref _photoSignature, ref _lastPhotoTime, L.T("tp_photo"), L.T("tp_nophoto")); break;
                     case "back":
-                        if (_backPos == null) { Plugin.Toast("Некуда возвращаться"); return; }
+                        if (_backPos == null) { Plugin.Toast(L.T("tp_noback")); return; }
                         var cur = (Vector2)((Component)player).transform.position;
                         MovePlayer(player, _backPos.Value);
                         _backPos = cur;
-                        Plugin.Toast("Вернулся назад");
+                        Plugin.Toast(L.T("tp_back"));
                         break;
                 }
             }
             catch (Exception e)
             {
-                Plugin.Log.LogError("Телепорт: " + e);
-                Plugin.Toast("Телепорт не удался (см. лог)");
+                Plugin.Log.LogError("Teleport: " + e);
+                Plugin.Toast(L.T("tp_fail"));
             }
         }
 
@@ -483,7 +555,7 @@ namespace DaveToggles
         {
             if (targets.Count == 0) { Plugin.Toast(emptyMsg); return; }
 
-            // Новый набор целей или давно не нажимали — начинаем обход заново.
+            // New set of targets, or a long pause since the last press: start the cycle over.
             var sig = string.Join("|", targets.ConvertAll(t => Key(t.pos)).ToArray());
             if (sig != signature || Time.realtimeSinceStartup - lastTime > 90f) { visited.Clear(); signature = sig; }
             lastTime = Time.realtimeSinceStartup;
@@ -495,28 +567,27 @@ namespace DaveToggles
             {
                 visited.Clear();
                 candidates = targets.FindAll(t => Vector2.Distance(here, t.pos) > 4f);
-                if (candidates.Count == 0) { Plugin.Toast(label + ": вы уже на месте"); return; }
+                if (candidates.Count == 0) { Plugin.Toast(L.T("tp_already", label)); return; }
             }
             var target = candidates[0];
             visited.Add(Key(target.pos));
-            int index = targets.FindIndex(t => Key(t.pos) == Key(target.pos)) + 1;
             float dist = Vector2.Distance(here, target.pos);
 
             _backPos = here;
             MovePlayer(player, FindFreeSpot(player, target.pos));
-            Plugin.Toast($"{label} {visited.Count}/{targets.Count} · {dist:0} м");
-            Plugin.Log.LogInfo($"Телепорт: {label} '{target.name}' {target.pos} (ближайшая №{index})");
+            Plugin.Toast(L.T("tp_progress", label, visited.Count, targets.Count, dist.ToString("0", Plugin.Inv)));
+            Plugin.Log.LogInfo($"Teleport: {label} -> '{target.name}' at {target.pos}");
         }
 
         static string Key(Vector2 p) => Mathf.RoundToInt(p.x) + "," + Mathf.RoundToInt(p.y);
 
-        // ----- поиск целей квеста: ровно те объекты, которые игра сейчас считает активными
+        // ----- quest targets: exactly the objects the game currently treats as active
         static List<Target> CollectQuestTargets()
         {
             var list = new List<Target>();
-            AddActive(list, "MissionTargetIndicator", o => Get<bool>(o, "MissionTargetIndicator", "enabled", isProp: true) && Get<object>(o, "MissionTargetIndicator", "_task") != null);
+            AddActive(list, "MissionTargetIndicator", o => ((Behaviour)o).enabled && Get<object>(o, "MissionTargetIndicator", "_task") != null);
             AddActive(list, "MissionTargetRadar", o => Get<bool>(o, "MissionTargetRadar", "onCondition"));
-            AddActive(list, "MissionTargetDestination", o => Get<bool>(o, "MissionTargetDestination", "enabled", isProp: true) && Get<object>(o, "MissionTargetDestination", "onTask") != null);
+            AddActive(list, "MissionTargetDestination", o => ((Behaviour)o).enabled && Get<object>(o, "MissionTargetDestination", "onTask") != null);
             AddActive(list, "MissionTargetInvestigate", o => Get<object>(o, "MissionTargetInvestigate", "onTask") != null && !Get<bool>(o, "MissionTargetInvestigate", "done"));
             return Dedupe(list);
         }
@@ -545,7 +616,7 @@ namespace DaveToggles
                     if (c == null || !c.gameObject.activeInHierarchy) continue;
                     if (!isActive(o)) continue;
                     var p = c.transform.position;
-                    if (p.z < camZ) continue; // за камерой — другой слой сцены, как и игра, пропускаем
+                    if (p.z < camZ) continue; // behind the camera = another scene layer; the game skips these too
                     list.Add(new Target { pos = p, name = c.gameObject.name });
                 }
                 catch { }
@@ -560,17 +631,12 @@ namespace DaveToggles
             return res;
         }
 
-        static T Get<T>(object o, string typeName, string member, bool isProp = false)
+        static T Get<T>(object o, string typeName, string field)
         {
-            if (isProp)
-            {
-                if (member == "enabled") return (T)(object)((Behaviour)o).enabled;
-                return (T)AccessTools.Property(o.GetType(), member).GetValue(o, null);
-            }
-            var key = typeName + "." + member;
+            var key = typeName + "." + field;
             if (!FieldCache.TryGetValue(key, out var f))
             {
-                f = AccessTools.Field(AccessTools.TypeByName(typeName), member);
+                f = AccessTools.Field(AccessTools.TypeByName(typeName), field);
                 FieldCache[key] = f;
             }
             if (f == null) return default(T);
@@ -578,7 +644,7 @@ namespace DaveToggles
             return v == null ? default(T) : (T)v;
         }
 
-        // ----- перемещение
+        // ----- moving the player
         static Vector2 FindFreeSpot(object player, Vector2 target)
         {
             var playerCols = ((Component)player).GetComponentsInChildren<Collider2D>();
@@ -596,7 +662,7 @@ namespace DaveToggles
                 {
                     if (col == null || col.isTrigger) continue;
                     if (Array.IndexOf(playerCols, col) >= 0) continue;
-                    if (col.attachedRigidbody != null && col.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) continue; // рыба и т.п.
+                    if (col.attachedRigidbody != null && col.attachedRigidbody.bodyType == RigidbodyType2D.Dynamic) continue; // fish and such
                     blocked = true; break;
                 }
                 if (!blocked) return p;
@@ -611,45 +677,17 @@ namespace DaveToggles
             if (setPos != null) setPos.Invoke(player, new object[] { pos });
             else ((Component)player).transform.position = new Vector3(pos.x, pos.y, ((Component)player).transform.position.z);
 
-            // гасим инерцию, чтобы не вылететь дальше
+            // kill momentum so Dave doesn't drift off
             var rb = ((Component)player).GetComponent<Rigidbody2D>();
             if (rb != null) { rb.position = pos; rb.linearVelocity = Vector2.zero; }
 
-            // камера: пересчитать границы под новое место
+            // camera: recalculate bounds for the new spot
             try
             {
                 var igmT = AccessTools.TypeByName("InGameManager");
                 var singleton = AccessTools.TypeByName("Singleton`1").MakeGenericType(igmT);
                 var igm = AccessTools.Property(singleton, "Instance").GetValue(null, null);
                 AccessTools.Method(igmT, "RefreshCameraBound")?.Invoke(igm, null);
-            }
-            catch { }
-        }
-    }
-
-    // ---------- Урон ----------
-
-    // Урон, который наносит Дэйв (гарпун, ружьё, нож и т.д.), умножается. Урон по самому Дэйву не трогаем.
-    [HarmonyPatch(typeof(Damageable), nameof(Damageable.TakeDamage))]
-    static class Patch_Damage
-    {
-        static void Prefix(Damageable __instance, ref AttackData data)
-        {
-            float mult = Plugin.DamageMultiplier;
-            if (mult == 1f || data.damage <= 0 || data.attacker == null) return;
-            try
-            {
-                var player = InGameManager.TryGetPlayerCharacter;
-                if (player == null) return;
-                var playerRoot = player.transform.root;
-                if (__instance.transform.root == playerRoot) return; // это сам Дэйв
-
-                Transform owner = null;
-                try { owner = data.attacker.GetOwnerTransform(); } catch { }
-                if (owner == null && data.attacker is Component c) owner = c.transform;
-                if (owner == null || owner.root != playerRoot) return; // бьёт не Дэйв
-
-                data.damage = Math.Max(1, Mathf.RoundToInt(data.damage * mult));
             }
             catch { }
         }

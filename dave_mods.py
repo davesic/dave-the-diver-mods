@@ -1,17 +1,20 @@
 """
-Dave the Diver — панель модов.
+Dave the Diver: mod panel
+Author: davesic
 
-Как это работает:
-  * В папке игры стоит BepInEx (загрузчик модов) и плагин DaveToggles.dll.
-  * Это окно пишет BepInEx/config/dave_toggles.ini — плагин перечитывает его
-    каждые полсекунды, поэтому всё срабатывает прямо во время игры.
-  * Деньги отправляются командой через BepInEx/config/dave_commands.txt.
-  * В игре работают хоткеи F4–F11 — окно само подхватит изменения.
+How it works:
+  * BepInEx (mod loader) and the DaveToggles.dll plugin live in the game folder.
+  * This window writes BepInEx/config/dave_toggles.ini; the plugin re-reads it
+    every half a second, so every change kicks in live, mid-game.
+  * Gold and teleports are sent as commands via BepInEx/config/dave_commands.txt.
+  * Hotkeys F4-F11 work in-game; this window picks up those changes on its own.
+  * UI languages: English, Russian, Ukrainian (switch in the header).
 
-Запуск: python dave_mods.py   (только стандартный Python, без pip)
+Run: python dave_mods.py   (standard library only, no pip needed)
 """
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -26,9 +29,89 @@ SETTINGS_FILE = APP_DIR / "settings.json"
 DEFAULT_GAME_DIR = r"D:\Steam\steamapps\common\Dave the Diver"
 STEAM_APP_ID = "1868140"
 GAME_EXE = "DaveTheDiver.exe"
-VERSION = "1.4"
+VERSION = "1.5"
 
-# --------------------------------------------------------------- оформление
+# --------------------------------------------------------------- translations
+LANGS = [("en", "EN"), ("ru", "RU"), ("uk", "UA")]
+
+TR = {
+    "title":            {"en": "Dave the Diver: mods", "ru": "Dave the Diver: моды", "uk": "Dave the Diver: моди"},
+    "subtitle":         {"en": "mod panel  ·  v{v}", "ru": "панель модов  ·  v{v}", "uk": "панель модів  ·  v{v}"},
+    # cards
+    "card_dive":        {"en": "Diving", "ru": "Погружение", "uk": "Занурення"},
+    "card_nav":         {"en": "Navigation", "ru": "Навигация", "uk": "Навігація"},
+    "card_gold":        {"en": "Gold", "ru": "Золото", "uk": "Золото"},
+    "card_game":        {"en": "Game", "ru": "Игра", "uk": "Гра"},
+    # toggles
+    "infinite_oxygen":  {"en": "Infinite oxygen", "ru": "Безлимитный кислород", "uk": "Безлімітний кисень"},
+    "no_weight":        {"en": "No weight limit", "ru": "Без веса", "uk": "Без ваги"},
+    "infinite_ammo":    {"en": "Infinite ammo", "ru": "Бесконечные патроны", "uk": "Нескінченні набої"},
+    "speed_enabled":    {"en": "Dave speed boost", "ru": "Ускорение Дэйва", "uk": "Прискорення Дейва"},
+    "damage_enabled":   {"en": "Damage multiplier", "ru": "Множитель урона", "uk": "Множник шкоди"},
+    # navigation
+    "nav_quest":        {"en": "Quest target", "ru": "К цели квеста", "uk": "До цілі квесту"},
+    "nav_photo":        {"en": "Photo spot", "ru": "К фото-точке", "uk": "До фото-точки"},
+    "nav_back":         {"en": "Go back", "ru": "Назад", "uk": "Назад"},
+    "nav_hint":         {"en": "Press again to hop to the next target. Works mid-dive, within the current area.",
+                         "ru": "Повторное нажатие: к следующей цели. Работает в погружении, внутри текущей локации.",
+                         "uk": "Повторне натискання: до наступної цілі. Працює під час занурення, у межах поточної локації."},
+    "nav_need_game":    {"en": "Launch the game and start a dive first.",
+                         "ru": "Сначала запустите игру и начните погружение.",
+                         "uk": "Спершу запустіть гру й почніть занурення."},
+    "nav_sent_quest":   {"en": "➜ Warping to the quest target: watch for the in-game popup.",
+                         "ru": "➜ Телепорт к цели квеста: смотрите надпись в игре.",
+                         "uk": "➜ Телепорт до цілі квесту: дивіться напис у грі."},
+    "nav_sent_photo":   {"en": "➜ Warping to a photo spot: watch for the in-game popup.",
+                         "ru": "➜ Телепорт к фото-точке: смотрите надпись в игре.",
+                         "uk": "➜ Телепорт до фото-точки: дивіться напис у грі."},
+    "nav_sent_back":    {"en": "➜ Warping back: watch for the in-game popup.",
+                         "ru": "➜ Телепорт назад: смотрите надпись в игре.",
+                         "uk": "➜ Телепорт назад: дивіться напис у грі."},
+    # gold
+    "gold_add":         {"en": "Add", "ru": "Добавить", "uk": "Додати"},
+    "gold_hint":        {"en": "Works once a save is loaded.", "ru": "Работает, когда загружено сохранение.",
+                         "uk": "Працює, коли завантажено збереження."},
+    "gold_invalid":     {"en": "Enter an amount above zero.", "ru": "Введите сумму больше нуля.",
+                         "uk": "Введіть суму більшу за нуль."},
+    "gold_sending":     {"en": "⏳ Sending +{n}…", "ru": "⏳ Отправляю +{n}…", "uk": "⏳ Надсилаю +{n}…"},
+    "gold_queued":      {"en": "⏳ +{n} queued: it'll land once you load a save.",
+                         "ru": "⏳ +{n} в очереди: добавится, когда загрузите сохранение.",
+                         "uk": "⏳ +{n} у черзі: додасться, коли завантажите збереження."},
+    "gold_done":        {"en": "✓ Added +{n} gold", "ru": "✓ Добавлено +{n} золота", "uk": "✓ Додано +{n} золота"},
+    # game card
+    "play":             {"en": "▶  Play", "ru": "▶  Играть", "uk": "▶  Грати"},
+    "install":          {"en": "Install mod", "ru": "Установить мод", "uk": "Встановити мод"},
+    "loader_disable":   {"en": "Disable BepInEx", "ru": "Выкл. BepInEx", "uk": "Вимк. BepInEx"},
+    "loader_enable":    {"en": "Enable BepInEx", "ru": "Вкл. BepInEx", "uk": "Увімк. BepInEx"},
+    "change":           {"en": "change", "ru": "изменить", "uk": "змінити"},
+    "chip_loader_on":   {"en": "● BepInEx", "ru": "● BepInEx", "uk": "● BepInEx"},
+    "chip_loader_off":  {"en": "● BepInEx off", "ru": "● BepInEx выкл", "uk": "● BepInEx вимк"},
+    "chip_loader_none": {"en": "● no BepInEx", "ru": "● нет BepInEx", "uk": "● немає BepInEx"},
+    "chip_plugin_ok":   {"en": "● plugin", "ru": "● плагин", "uk": "● плагін"},
+    "chip_plugin_none": {"en": "● no plugin", "ru": "● нет плагина", "uk": "● немає плагіна"},
+    "chip_game_on":     {"en": "● game running", "ru": "● игра запущена", "uk": "● гру запущено"},
+    "chip_game_off":    {"en": "● game not running", "ru": "● игра не запущена", "uk": "● гру не запущено"},
+    # dialogs
+    "err_title":        {"en": "Error", "ru": "Ошибка", "uk": "Помилка"},
+    "err_no_exe":       {"en": "Couldn't find {exe} in the game folder.\nSet the folder at the bottom of the window.",
+                         "ru": "Не нашёл {exe} в папке игры.\nУкажите папку внизу окна.",
+                         "uk": "Не знайшов {exe} у теці гри.\nВкажіть теку внизу вікна."},
+    "err_save":         {"en": "Couldn't save settings:\n{e}", "ru": "Не удалось сохранить настройки:\n{e}",
+                         "uk": "Не вдалося зберегти налаштування:\n{e}"},
+    "err_no_payload":   {"en": "The mod files folder is missing:\n{p}", "ru": "Нет папки с файлами мода:\n{p}",
+                         "uk": "Немає теки з файлами мода:\n{p}"},
+    "running_title":    {"en": "Game is running", "ru": "Игра запущена", "uk": "Гру запущено"},
+    "close_to_install": {"en": "Close the game before installing.", "ru": "Закройте игру перед установкой.",
+                         "uk": "Закрийте гру перед встановленням."},
+    "close_first":      {"en": "Close the game first.", "ru": "Сначала закройте игру.", "uk": "Спершу закрийте гру."},
+    "done_title":       {"en": "Done", "ru": "Готово", "uk": "Готово"},
+    "installed":        {"en": "Mod installed. You're good to go!", "ru": "Мод установлен. Можно играть!",
+                         "uk": "Мод встановлено. Можна грати!"},
+    "install_fail":     {"en": "Install failed:\n{e}", "ru": "Не удалось установить:\n{e}",
+                         "uk": "Не вдалося встановити:\n{e}"},
+}
+
+# --------------------------------------------------------------- look & feel
 C = {
     "bg": "#081526",
     "card": "#0f2340",
@@ -39,7 +122,6 @@ C = {
     "accent": "#29d3ff",
     "accent2": "#0aa6e0",
     "gold": "#ffc94d",
-    "gold_dark": "#c98f12",
     "green": "#3ee08f",
     "red": "#ff6b7a",
     "off": "#2a4166",
@@ -54,16 +136,16 @@ F_S = (FONT, 9)
 F_BTN = (FONT, 10, "bold")
 F_BIG = (FONT, 14, "bold")
 
-# ключ -> (иконка, подпись, хоткей)
+# key -> (icon, hotkey); labels come from TR
 TOGGLES = [
-    ("infinite_oxygen", "O₂", "Безлимитный кислород", "F5"),
-    ("no_weight", "kg", "Без веса", "F6"),
-    ("infinite_ammo", "∞", "Бесконечные патроны", "F7"),
-    ("speed_enabled", "»", "Ускорение Дэйва", "F8"),
-    ("damage_enabled", "×", "Множитель урона", "F4"),
+    ("infinite_oxygen", "O₂", "F5"),
+    ("no_weight", "kg", "F6"),
+    ("infinite_ammo", "∞", "F7"),
+    ("speed_enabled", "»", "F8"),
+    ("damage_enabled", "×", "F4"),
 ]
 
-# переключатель -> (ключ значения в ini, мин, макс, шаг, по умолчанию)
+# toggle -> (ini value key, min, max, step, default)
 SLIDERS = {
     "speed_enabled": ("speed", 0.5, 5.0, 0.1, 1.5),
     "damage_enabled": ("damage", 1.0, 10.0, 0.5, 2.0),
@@ -76,10 +158,10 @@ def rounded_rect(cv, x1, y1, x2, y2, r, **kw):
     return cv.create_polygon(pts, smooth=True, **kw)
 
 
-# --------------------------------------------------------------- виджеты
+# --------------------------------------------------------------- widgets
 
 class Card(tk.Canvas):
-    """Карточка со скруглёнными углами; содержимое кладётся в self.body."""
+    """Rounded card; put content into self.body."""
 
     def __init__(self, master, title, width, height, accent=C["accent"]):
         super().__init__(master, width=width, height=height, bg=C["bg"], highlightthickness=0)
@@ -111,12 +193,11 @@ class Toggle(tk.Canvas):
 
     def _animate(self):
         target = 1.0 if self.value else 0.0
-        step = 0.25 if target > self._pos else -0.25
         if abs(target - self._pos) <= 0.25:
             self._pos = target
             self._draw()
             return
-        self._pos += step
+        self._pos += 0.25 if target > self._pos else -0.25
         self._draw()
         self.after(12, self._animate)
 
@@ -129,12 +210,11 @@ class Toggle(tk.Canvas):
 
 
 class Slider(tk.Canvas):
-    def __init__(self, master, width, vmin, vmax, step, value, command=None, fmt="x{:.1f}"):
+    def __init__(self, master, width, vmin, vmax, step, value, command=None):
         super().__init__(master, width=width, height=34, bg=C["card"], highlightthickness=0, cursor="hand2")
         self.w, self.vmin, self.vmax, self.step = width, vmin, vmax, step
         self.value = value
         self.command = command
-        self.fmt = fmt
         self.enabled = True
         self.pad = 12
         self.bind("<Button-1>", self._drag)
@@ -169,8 +249,6 @@ class Slider(tk.Canvas):
         rounded_rect(self, self.pad, y - 3, self.w - self.pad, y + 3, 3, fill=C["off"], outline="")
         x = self._x(self.value)
         rounded_rect(self, self.pad, y - 3, max(self.pad + 6, x), y + 3, 3, fill=col, outline="")
-        # отметки
-        import math
         for mark in range(math.ceil(self.vmin), math.floor(self.vmax) + 1):
             if mark > self.vmin:
                 mx = self._x(mark)
@@ -199,7 +277,7 @@ class Button(tk.Canvas):
         self.create_text(self.w / 2, self.h / 2, text=self.text, fill=self.fg, font=self.font)
 
 
-# --------------------------------------------------------------- файлы / процессы
+# --------------------------------------------------------------- files / processes
 
 def load_json(path: Path) -> dict:
     try:
@@ -242,40 +320,83 @@ def fmt_num(n: int) -> str:
     return f"{n:,}".replace(",", " ")
 
 
-# --------------------------------------------------------------- приложение
+# --------------------------------------------------------------- app
 
 class App(tk.Tk):
     WIDTH = 480
 
     def __init__(self):
         super().__init__()
-        self.title("Dave the Diver — моды")
         self.configure(bg=C["bg"])
         self.resizable(False, False)
         self.settings = load_json(SETTINGS_FILE)
         self.game_dir = self.settings.get("game_dir", DEFAULT_GAME_DIR)
-        self.toggles = {}
-        self.values = {k: v[4] for k, v in SLIDERS.items()}
-        self.sliders = {}
-        self.slider_labels = {}
+        self.lang = self.settings.get("lang", "en")
+        if self.lang not in dict(LANGS):
+            self.lang = "en"
         self._ini_mtime = None
         self._pending_gold = 0
         self._running = False
+        self._poll_job = None
 
-        self._build_header()
-        self._build_mods()
-        self._build_nav()
-        self._build_gold()
-        self._build_footer()
-
-        self.load_from_ini()
         self._set_icon()
+        self.build()
         self.after(10, self._style_titlebar)
         self.poll()
 
-    # ---------- оформление окна
+    # ---------- i18n
+    def t(self, key, **kw):
+        s = TR[key].get(self.lang) or TR[key]["en"]
+        return s.format(**kw) if kw else s
+
+    def set_lang(self, code):
+        if code == self.lang:
+            return
+        self.lang = code
+        self.settings["lang"] = code
+        self._save_settings()
+        self.build()
+        if (self.gdir / GAME_EXE).exists():
+            self.save_ini(quiet=True)  # in-game popups follow the panel language
+
+    # ---------- build / rebuild the whole UI
+    def build(self):
+        gold_text = self.gold_var.get() if hasattr(self, "gold_var") else "10000"
+        for w in self.winfo_children():
+            w.destroy()
+        self.title(self.t("title"))
+        self.toggles, self.sliders, self.slider_labels = {}, {}, {}
+        self.values = {k: v[4] for k, v in SLIDERS.items()}
+        self._build_header()
+        self._build_mods()
+        self._build_nav()
+        self._build_gold(gold_text)
+        self._build_footer()
+        self.load_from_ini()
+        self._refresh_status()
+
+    # ---------- paths
+    @property
+    def gdir(self) -> Path:
+        return Path(self.game_dir.strip('" '))
+
+    @property
+    def ini_path(self) -> Path:
+        return self.gdir / "BepInEx" / "config" / "dave_toggles.ini"
+
+    @property
+    def cmd_path(self) -> Path:
+        return self.gdir / "BepInEx" / "config" / "dave_commands.txt"
+
+    def _save_settings(self):
+        try:
+            SETTINGS_FILE.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    # ---------- window chrome
     def _set_icon(self):
-        """Своя иконка вместо пёрышка Tk: голубой пузырь на тёмном фоне."""
+        """Custom icon instead of the Tk feather: a cyan bubble on a dark background."""
         size = 32
         img = tk.PhotoImage(width=size, height=size)
         bg, ring, fill, shine = C["bg"], C["accent"], "#0f5f8f", "#bff0ff"
@@ -283,10 +404,8 @@ class App(tk.Tk):
         for y in range(size):
             row = []
             for x in range(size):
-                dx, dy = x - 15.5, y - 15.5
-                r = (dx * dx + dy * dy) ** 0.5
-                sx, sy = x - 11, y - 10
-                if r <= 11.5 and (sx * sx + sy * sy) <= 9:
+                r = ((x - 15.5) ** 2 + (y - 15.5) ** 2) ** 0.5
+                if r <= 11.5 and ((x - 11) ** 2 + (y - 10) ** 2) <= 9:
                     row.append(shine)
                 elif r <= 11.5:
                     row.append(fill)
@@ -300,7 +419,7 @@ class App(tk.Tk):
         self.iconphoto(True, img)
 
     def _style_titlebar(self):
-        """Windows 10/11: тёмная шапка окна в цвет приложения (DWM)."""
+        """Windows 10/11: dark title bar that matches the app (DWM API)."""
         if not IS_WIN:
             return
         try:
@@ -319,68 +438,67 @@ class App(tk.Tk):
                 r, g, b = int(hex_color[1:3], 16), int(hex_color[3:5], 16), int(hex_color[5:7], 16)
                 return (b << 16) | (g << 8) | r
 
-            # тёмный режим шапки (Win10 20H1+ = 20, старые сборки = 19)
-            if set_attr(20, 1) != 0:
+            if set_attr(20, 1) != 0:            # DWMWA_USE_IMMERSIVE_DARK_MODE (older builds use 19)
                 set_attr(19, 1)
-            # цвет шапки, текста и рамки (Windows 11)
-            set_attr(35, colorref("#0b4a7a"))   # DWMWA_CAPTION_COLOR — как верх шапки приложения
+            set_attr(35, colorref("#0b4a7a"))   # DWMWA_CAPTION_COLOR (Windows 11)
             set_attr(36, colorref(C["text"]))   # DWMWA_TEXT_COLOR
             set_attr(34, colorref(C["line"]))   # DWMWA_BORDER_COLOR
-            # перерисовать рамку (на Win10 цвет обновляется после смены размера)
-            self.withdraw()
+            self.withdraw()                      # force a frame repaint
             self.deiconify()
         except Exception:
             pass
 
-    # ---------- пути
-    @property
-    def gdir(self) -> Path:
-        return Path(self.game_dir.strip('" '))
-
-    @property
-    def ini_path(self) -> Path:
-        return self.gdir / "BepInEx" / "config" / "dave_toggles.ini"
-
-    @property
-    def cmd_path(self) -> Path:
-        return self.gdir / "BepInEx" / "config" / "dave_commands.txt"
-
-    # ---------- построение
+    # ---------- sections
     def _build_header(self):
         W, H = self.WIDTH, 96
         cv = tk.Canvas(self, width=W, height=H, bg=C["bg"], highlightthickness=0)
-        cv.pack(padx=0, pady=0)
+        cv.pack()
         top, bottom = (0x0b, 0x4a, 0x7a), (0x08, 0x15, 0x26)
         for i in range(H):
-            t = i / H
-            col = "#%02x%02x%02x" % tuple(int(a + (b - a) * t) for a, b in zip(top, bottom))
+            k = i / H
+            col = "#%02x%02x%02x" % tuple(int(a + (b - a) * k) for a, b in zip(top, bottom))
             cv.create_line(0, i, W, i, fill=col)
-        for x, y, r in [(400, 22, 6), (420, 44, 3), (380, 52, 4), (440, 70, 7), (360, 30, 2), (455, 28, 3)]:
+        for x, y, r in [(392, 70, 6), (412, 58, 3), (440, 76, 4), (458, 62, 2), (372, 82, 2)]:
             cv.create_oval(x - r, y - r, x + r, y + r, outline="#7fdcff", width=1.5)
         cv.create_text(24, 38, text="DAVE THE DIVER", anchor="w", fill=C["text"], font=F_TITLE)
-        cv.create_text(26, 66, text=f"панель модов  ·  v{VERSION}", anchor="w", fill="#9cc6ea", font=F_S)
+        cv.create_text(26, 66, text=self.t("subtitle", v=VERSION), anchor="w", fill="#9cc6ea", font=F_S)
+
+        # language switcher: EN | RU | UA
+        x2, y1, y2, seg = W - 16, 16, 40, 42
+        x1 = x2 - seg * len(LANGS)
+        rounded_rect(cv, x1, y1, x2, y2, 11, fill="#0a2a48", outline="#1f5a8a")
+        for i, (code, label) in enumerate(LANGS):
+            sx = x1 + i * seg
+            tag = f"lang_{code}"
+            if code == self.lang:
+                rounded_rect(cv, sx + 3, y1 + 3, sx + seg - 3, y2 - 3, 8, fill=C["accent2"], outline="", tags=tag)
+            cv.create_text(sx + seg / 2, (y1 + y2) / 2, text=label, tags=tag,
+                           fill="#ffffff" if code == self.lang else "#9cc6ea", font=(FONT, 9, "bold"))
+            cv.create_rectangle(sx, y1, sx + seg, y2, outline="", fill="", tags=tag)
+            cv.tag_bind(tag, "<Button-1>", lambda e, c=code: self.set_lang(c))
+            cv.tag_bind(tag, "<Enter>", lambda e: cv.config(cursor="hand2"))
+            cv.tag_bind(tag, "<Leave>", lambda e: cv.config(cursor=""))
 
     def _build_mods(self):
-        rows = len(TOGGLES)
-        card = Card(self, "Погружение", self.WIDTH - 24, 64 + rows * 46 + len(SLIDERS) * 40)
+        card = Card(self, self.t("card_dive"), self.WIDTH - 24, 64 + len(TOGGLES) * 46 + len(SLIDERS) * 40)
         card.pack(padx=12, pady=(6, 6))
         b = card.body
-        for i, (key, icon, label, hk) in enumerate(TOGGLES):
+        b.grid_columnconfigure(0, weight=1)
+        for i, (key, icon, hk) in enumerate(TOGGLES):
             row = tk.Frame(b, bg=C["card"])
             row.grid(row=i * 2, column=0, sticky="ew", pady=4)
-            b.grid_columnconfigure(0, weight=1)
             ic = tk.Canvas(row, width=36, height=36, bg=C["card"], highlightthickness=0)
             ic.create_oval(2, 2, 34, 34, fill=C["card_hi"], outline=C["line"])
             ic.create_text(18, 18, text=icon, fill=C["accent"], font=(FONT, 11, "bold"))
             ic.pack(side="left")
-            tk.Label(row, text=label, bg=C["card"], fg=C["text"], font=F_B).pack(side="left", padx=10)
+            tk.Label(row, text=self.t(key), bg=C["card"], fg=C["text"], font=F_B).pack(side="left", padx=10)
             tg = Toggle(row, command=lambda v, k=key: self.on_toggle(k, v))
             tg.pack(side="right")
-            badge = tk.Label(row, text=hk, bg=C["card_hi"], fg=C["muted"], font=(FONT, 8, "bold"), padx=6, pady=1)
-            badge.pack(side="right", padx=10)
+            tk.Label(row, text=hk, bg=C["card_hi"], fg=C["muted"], font=(FONT, 8, "bold"),
+                     padx=6, pady=1).pack(side="right", padx=10)
             self.toggles[key] = tg
             if key in SLIDERS:
-                vkey, vmin, vmax, step, default = SLIDERS[key]
+                _vkey, vmin, vmax, step, default = SLIDERS[key]
                 srow = tk.Frame(b, bg=C["card"])
                 srow.grid(row=i * 2 + 1, column=0, sticky="ew", pady=(0, 2))
                 lbl = tk.Label(srow, text=f"x{default:.1f}", bg=C["card"], fg=C["accent"], font=F_H, width=5)
@@ -388,52 +506,32 @@ class App(tk.Tk):
                 sl = Slider(srow, self.WIDTH - 24 - 36 - 70, vmin, vmax, step, default,
                             command=lambda v, k=key: self.on_slider_release(k))
                 sl.pack(side="left", padx=(36, 0))
-                sl.bind("<B1-Motion>", lambda e, k=key: (self.sliders[k]._drag(e), self._slider_preview(k)), add="")
-                sl.bind("<Button-1>", lambda e, k=key: (self.sliders[k]._drag(e), self._slider_preview(k)), add="")
+                sl.bind("<B1-Motion>", lambda e, k=key: (self.sliders[k]._drag(e), self._slider_preview(k)))
+                sl.bind("<Button-1>", lambda e, k=key: (self.sliders[k]._drag(e), self._slider_preview(k)))
                 self.sliders[key] = sl
                 self.slider_labels[key] = lbl
 
     def _build_nav(self):
-        card = Card(self, "Навигация", self.WIDTH - 24, 172, accent="#b48cff")
+        card = Card(self, self.t("card_nav"), self.WIDTH - 24, 172, accent="#b48cff")
         card.pack(padx=12, pady=6)
         b = card.body
         row = tk.Frame(b, bg=C["card"])
         row.pack(fill="x")
-        specs = [("К цели квеста", "F9", "quest", "#7b5cff", "#9a82ff"),
-                 ("К фото-точке", "F10", "photo", "#2b8fd6", "#4fb0f0"),
-                 ("Назад", "F11", "back", C["card_hi"], C["line"])]
-        for text, hk, cmd, bg, hov in specs:
+        specs = [("nav_quest", "F9", "quest", "#7b5cff", "#9a82ff", 142),
+                 ("nav_photo", "F10", "photo", "#2b8fd6", "#4fb0f0", 142),
+                 ("nav_back", "F11", "back", C["card_hi"], C["line"], 112)]
+        for key, hk, cmd, bg, hov, w in specs:
             col = tk.Frame(row, bg=C["card"])
             col.pack(side="left", padx=(0, 8))
-            Button(col, text, lambda c=cmd: self.send_teleport(c), width=136 if cmd != "back" else 124,
-                   height=40, bg=bg, hover=hov).pack()
+            Button(col, self.t(key), lambda c=cmd: self.send_teleport(c), width=w, height=40,
+                   bg=bg, hover=hov).pack()
             tk.Label(col, text=hk, bg=C["card"], fg=C["muted"], font=(FONT, 8, "bold")).pack(pady=(3, 0))
-        self.nav_status = tk.Label(b, text="Повторное нажатие — к следующей цели. Работает в погружении, внутри текущей локации.",
-                                   bg=C["card"], fg=C["muted"], font=F_S, anchor="w", justify="left", wraplength=410)
+        self.nav_status = tk.Label(b, text=self.t("nav_hint"), bg=C["card"], fg=C["muted"], font=F_S,
+                                   anchor="w", justify="left", wraplength=410)
         self.nav_status.pack(fill="x", pady=(8, 0))
 
-    def send_teleport(self, what):
-        if not (self.gdir / GAME_EXE).exists():
-            messagebox.showerror("Ошибка", f"Не нашёл {GAME_EXE} в папке игры.")
-            return
-        if not self._running:
-            self.nav_status.config(text="Сначала запустите игру и начните погружение.", fg=C["red"])
-            return
-        self.append_command(f"teleport={what}")
-        names = {"quest": "к цели квеста", "photo": "к фото-точке", "back": "назад"}
-        self.nav_status.config(text=f"➜ Телепорт {names[what]} — смотрите надпись в игре.", fg="#b48cff")
-
-    def append_command(self, line):
-        lines = []
-        try:
-            lines = [l for l in self.cmd_path.read_text(encoding="utf-8").splitlines() if l.strip()]
-        except Exception:
-            pass
-        lines.append(line)
-        write_atomic(self.cmd_path, "\n".join(lines) + "\n")
-
-    def _build_gold(self):
-        card = Card(self, "Золото", self.WIDTH - 24, 178, accent=C["gold"])
+    def _build_gold(self, gold_text):
+        card = Card(self, self.t("card_gold"), self.WIDTH - 24, 178, accent=C["gold"])
         card.pack(padx=12, pady=6)
         b = card.body
 
@@ -443,15 +541,14 @@ class App(tk.Tk):
         rounded_rect(ebox, 1, 1, 249, 43, 12, fill=C["bg"], outline=C["line"])
         ebox.create_text(22, 22, text="+", fill=C["gold"], font=F_BIG)
         vcmd = (self.register(lambda s: s == "" or (s.isdigit() and len(s) <= 9)), "%P")
-        self.gold_var = tk.StringVar(value="10000")
+        self.gold_var = tk.StringVar(value=gold_text)
         self.gold_entry = tk.Entry(ebox, textvariable=self.gold_var, bg=C["bg"], fg=C["text"], bd=0,
                                    insertbackground=C["gold"], font=F_BIG, validate="key", validatecommand=vcmd,
-                                   relief="flat", highlightthickness=0,
-                                   width=13)
+                                   relief="flat", highlightthickness=0, width=13)
         ebox.create_window(38, 22, window=self.gold_entry, anchor="w")
         ebox.pack(side="left")
         self.gold_entry.bind("<Return>", lambda e: self.add_gold())
-        Button(line, "Добавить", self.add_gold, width=170, height=44, bg=C["gold"], fg="#3a2600",
+        Button(line, self.t("gold_add"), self.add_gold, width=170, height=44, bg=C["gold"], fg="#3a2600",
                hover="#ffd875", font=F_BIG).pack(side="right")
 
         chips = tk.Frame(b, bg=C["card"])
@@ -461,12 +558,11 @@ class App(tk.Tk):
                    width=98, height=28, bg=C["card_hi"], fg=C["gold"], hover=C["line"],
                    font=(FONT, 9, "bold")).pack(side="left", padx=(0, 6))
 
-        self.gold_status = tk.Label(b, text="Работает, когда загружено сохранение.", bg=C["card"],
-                                    fg=C["muted"], font=F_S, anchor="w")
+        self.gold_status = tk.Label(b, text=self.t("gold_hint"), bg=C["card"], fg=C["muted"], font=F_S, anchor="w")
         self.gold_status.pack(fill="x", pady=(10, 0))
 
     def _build_footer(self):
-        card = Card(self, "Игра", self.WIDTH - 24, 166, accent=C["green"])
+        card = Card(self, self.t("card_game"), self.WIDTH - 24, 166, accent=C["green"])
         card.pack(padx=12, pady=(6, 12))
         b = card.body
 
@@ -480,11 +576,11 @@ class App(tk.Tk):
 
         btns = tk.Frame(b, bg=C["card"])
         btns.pack(fill="x", pady=12)
-        Button(btns, "▶  Играть", self.launch, width=126, height=38, bg=C["green"], fg="#04301b",
+        Button(btns, self.t("play"), self.launch, width=116, height=38, bg=C["green"], fg="#04301b",
                hover="#6cf0ad").pack(side="left")
-        Button(btns, "Установить мод", self.install, width=140, height=38, bg=C["card_hi"], fg=C["text"],
+        Button(btns, self.t("install"), self.install, width=146, height=38, bg=C["card_hi"], fg=C["text"],
                hover=C["line"]).pack(side="left", padx=8)
-        self.btn_loader = Button(btns, "BepInEx: выкл", self.toggle_loader, width=130, height=38,
+        self.btn_loader = Button(btns, self.t("loader_disable"), self.toggle_loader, width=142, height=38,
                                  bg=C["card_hi"], fg=C["text"], hover=C["line"])
         self.btn_loader.pack(side="left")
 
@@ -493,7 +589,7 @@ class App(tk.Tk):
         self.path_label = tk.Label(pathrow, text=self._short_path(), bg=C["card"], fg=C["muted"], font=F_S,
                                    anchor="w")
         self.path_label.pack(side="left")
-        link = tk.Label(pathrow, text="изменить", bg=C["card"], fg=C["accent"], font=(FONT, 9, "underline"),
+        link = tk.Label(pathrow, text=self.t("change"), bg=C["card"], fg=C["accent"], font=(FONT, 9, "underline"),
                         cursor="hand2")
         link.pack(side="right")
         link.bind("<Button-1>", lambda e: self.pick_dir())
@@ -502,13 +598,12 @@ class App(tk.Tk):
         p = str(self.gdir)
         return "📁 " + (p if len(p) < 52 else "…" + p[-50:])
 
-    # ---------- настройки ⇄ ini
+    # ---------- settings <-> ini
     def load_from_ini(self):
         d = read_ini(self.ini_path)
-        on = lambda k: d.get(k, "0").lower() in ("1", "true", "on", "yes")
         for key, tg in self.toggles.items():
-            tg.set(on(key))
-        for key, (vkey, vmin, vmax, step, default) in SLIDERS.items():
+            tg.set(d.get(key, "0").lower() in ("1", "true", "on", "yes"))
+        for key, (vkey, vmin, vmax, _step, default) in SLIDERS.items():
             try:
                 v = max(vmin, min(vmax, float(d.get(vkey, str(default)).replace(",", "."))))
             except ValueError:
@@ -520,18 +615,21 @@ class App(tk.Tk):
         except OSError:
             self._ini_mtime = None
 
-    def save_ini(self):
+    def save_ini(self, quiet=False):
         if not (self.gdir / GAME_EXE).exists():
-            messagebox.showerror("Ошибка", f"Не нашёл {GAME_EXE} в папке игры.\nУкажите папку внизу окна.")
+            if not quiet:
+                messagebox.showerror(self.t("err_title"), self.t("err_no_exe", exe=GAME_EXE))
             return
         lines = [f"{k}={1 if tg.value else 0}" for k, tg in self.toggles.items()]
         for key, (vkey, *_rest) in SLIDERS.items():
             lines.append(f"{vkey}={self.values[key]:.2f}")
+        lines.append(f"lang={self.lang}")
         try:
             write_atomic(self.ini_path, "\n".join(lines) + "\n")
             self._ini_mtime = self.ini_path.stat().st_mtime
         except Exception as e:
-            messagebox.showerror("Ошибка", f"Не удалось сохранить настройки:\n{e}")
+            if not quiet:
+                messagebox.showerror(self.t("err_title"), self.t("err_save", e=e))
 
     def on_toggle(self, key, value):
         if key in self.sliders:
@@ -549,19 +647,38 @@ class App(tk.Tk):
         self._slider_preview(key)
         self.save_ini()
 
-    # ---------- деньги
+    # ---------- navigation (teleport)
+    def send_teleport(self, what):
+        if not (self.gdir / GAME_EXE).exists():
+            messagebox.showerror(self.t("err_title"), self.t("err_no_exe", exe=GAME_EXE))
+            return
+        if not self._running:
+            self.nav_status.config(text=self.t("nav_need_game"), fg=C["red"])
+            return
+        self.append_command(f"teleport={what}")
+        self.nav_status.config(text=self.t(f"nav_sent_{what}"), fg="#b48cff")
+
+    def append_command(self, line):
+        lines = []
+        try:
+            lines = [l for l in self.cmd_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        except Exception:
+            pass
+        lines.append(line)
+        write_atomic(self.cmd_path, "\n".join(lines) + "\n")
+
+    # ---------- gold
     def add_gold(self):
         txt = self.gold_var.get().strip()
         if not txt.isdigit() or int(txt) <= 0:
-            self.gold_status.config(text="Введите сумму больше нуля.", fg=C["red"])
+            self.gold_status.config(text=self.t("gold_invalid"), fg=C["red"])
             return
         amount = min(int(txt), 999_999_999)
         if not (self.gdir / GAME_EXE).exists():
-            messagebox.showerror("Ошибка", f"Не нашёл {GAME_EXE} в папке игры.")
+            messagebox.showerror(self.t("err_title"), self.t("err_no_exe", exe=GAME_EXE))
             return
-        # если прошлая команда ещё не выполнена — суммируем
-        total = amount
-        others = []
+        # if an earlier gold command hasn't run yet, stack the amounts
+        total, others = amount, []
         try:
             for line in self.cmd_path.read_text(encoding="utf-8").splitlines():
                 if line.startswith("add_gold="):
@@ -573,14 +690,11 @@ class App(tk.Tk):
         try:
             write_atomic(self.cmd_path, "\n".join(others + [f"add_gold={total}"]) + "\n")
         except Exception as e:
-            messagebox.showerror("Ошибка", str(e))
+            messagebox.showerror(self.t("err_title"), str(e))
             return
         self._pending_gold = total
-        if self._running:
-            self.gold_status.config(text=f"⏳ Отправляю +{fmt_num(total)}…", fg=C["gold"])
-        else:
-            self.gold_status.config(text=f"⏳ +{fmt_num(total)} в очереди — добавится, когда загрузите сохранение.",
-                                    fg=C["gold"])
+        key = "gold_sending" if self._running else "gold_queued"
+        self.gold_status.config(text=self.t(key, n=fmt_num(total)), fg=C["gold"])
 
     def _gold_pending_in_file(self):
         try:
@@ -588,16 +702,13 @@ class App(tk.Tk):
         except Exception:
             return False
 
-    # ---------- действия
+    # ---------- actions
     def pick_dir(self):
         d = filedialog.askdirectory(initialdir=self.game_dir or "C:\\")
         if d:
             self.game_dir = os.path.normpath(d)
             self.settings["game_dir"] = self.game_dir
-            try:
-                SETTINGS_FILE.write_text(json.dumps(self.settings, ensure_ascii=False, indent=2), encoding="utf-8")
-            except Exception:
-                pass
+            self._save_settings()
             self.path_label.config(text=self._short_path())
             self.load_from_ini()
 
@@ -609,32 +720,34 @@ class App(tk.Tk):
 
     def install(self):
         if not PAYLOAD_DIR.exists():
-            messagebox.showerror("Ошибка", f"Нет папки с файлами мода:\n{PAYLOAD_DIR}")
+            messagebox.showerror(self.t("err_title"), self.t("err_no_payload", p=PAYLOAD_DIR))
             return
         if not (self.gdir / GAME_EXE).exists():
-            messagebox.showerror("Ошибка", f"Не нашёл {GAME_EXE} в папке игры.")
+            messagebox.showerror(self.t("err_title"), self.t("err_no_exe", exe=GAME_EXE))
             return
         if game_running():
-            messagebox.showwarning("Игра запущена", "Закройте игру перед установкой.")
+            messagebox.showwarning(self.t("running_title"), self.t("close_to_install"))
             return
         try:
             for src in PAYLOAD_DIR.rglob("*"):
                 if src.is_file():
                     dst = self.gdir / src.relative_to(PAYLOAD_DIR)
                     if dst.exists() and "config" in dst.parts:
-                        continue  # не трогаем настройки пользователя
+                        continue  # never overwrite the user's settings
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src, dst)
             off = self.gdir / "winhttp.dll.disabled"
             if off.exists():
                 off.unlink()
-            messagebox.showinfo("Готово", "Мод установлен. Можно играть!")
+            self.save_ini(quiet=True)
+            messagebox.showinfo(self.t("done_title"), self.t("installed"))
         except Exception as e:
-            messagebox.showerror("Ошибка", f"Не удалось установить:\n{e}")
+            messagebox.showerror(self.t("err_title"), self.t("install_fail", e=e))
 
     def toggle_loader(self):
+        """Turn BepInEx fully off/on (by renaming winhttp.dll)."""
         if game_running():
-            messagebox.showwarning("Игра запущена", "Сначала закройте игру.")
+            messagebox.showwarning(self.t("running_title"), self.t("close_first"))
             return
         on, off = self.gdir / "winhttp.dll", self.gdir / "winhttp.dll.disabled"
         try:
@@ -643,27 +756,35 @@ class App(tk.Tk):
             elif off.exists():
                 off.rename(on)
         except Exception as e:
-            messagebox.showerror("Ошибка", str(e))
+            messagebox.showerror(self.t("err_title"), str(e))
+        self._refresh_status()
 
-    # ---------- фоновое обновление
+    # ---------- background refresh
     def _chip(self, label, text, ok):
         label.config(text=text, fg=C["green"] if ok is True else (C["red"] if ok is False else C["muted"]))
 
-    def poll(self):
+    def _refresh_status(self):
         g = self.gdir
         loader_on = (g / "winhttp.dll").exists() and (g / "BepInEx" / "core" / "BepInEx.dll").exists()
         loader_off = (g / "winhttp.dll.disabled").exists()
         plugin = (g / "BepInEx" / "plugins" / "DaveToggles" / "DaveToggles.dll").exists()
-        self._running = game_running()
 
-        self._chip(self.chip_loader, "● BepInEx" if loader_on else ("● BepInEx выкл" if loader_off else "● нет BepInEx"),
-                   True if loader_on else (None if loader_off else False))
-        self._chip(self.chip_plugin, "● плагин" if plugin else "● нет плагина", plugin)
-        self._chip(self.chip_game, "● игра запущена" if self._running else "● игра не запущена",
+        if loader_on:
+            self._chip(self.chip_loader, self.t("chip_loader_on"), True)
+        elif loader_off:
+            self._chip(self.chip_loader, self.t("chip_loader_off"), None)
+        else:
+            self._chip(self.chip_loader, self.t("chip_loader_none"), False)
+        self._chip(self.chip_plugin, self.t("chip_plugin_ok" if plugin else "chip_plugin_none"), plugin)
+        self._chip(self.chip_game, self.t("chip_game_on" if self._running else "chip_game_off"),
                    True if self._running else None)
-        self.btn_loader.set_text("BepInEx: выкл" if loader_on else "BepInEx: вкл")
+        self.btn_loader.set_text(self.t("loader_disable" if loader_on else "loader_enable"))
 
-        # изменения из игры (хоткеи F5–F8)
+    def poll(self):
+        self._running = game_running()
+        self._refresh_status()
+
+        # changes made in-game (hotkeys F4-F8)
         try:
             m = self.ini_path.stat().st_mtime
             if self._ini_mtime is not None and m != self._ini_mtime:
@@ -671,12 +792,12 @@ class App(tk.Tk):
         except OSError:
             pass
 
-        # команда с деньгами выполнена?
+        # gold command processed?
         if self._pending_gold and not self._gold_pending_in_file():
-            self.gold_status.config(text=f"✓ Добавлено +{fmt_num(self._pending_gold)} золота", fg=C["green"])
+            self.gold_status.config(text=self.t("gold_done", n=fmt_num(self._pending_gold)), fg=C["green"])
             self._pending_gold = 0
 
-        self.after(1000, self.poll)
+        self._poll_job = self.after(1000, self.poll)
 
 
 if __name__ == "__main__":

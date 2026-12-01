@@ -1,280 +1,289 @@
 <div align="center">
 
-# 🤿 Dave the Diver — панель модов
+# 🤿 Dave the Diver Mod Panel
 
-**Простая панель с переключателями для одиночной игры Dave the Diver: кислород, вес, патроны, скорость, множитель урона, золото и телепорт к целям квестов.**
-Всё включается прямо во время игры, без перезапуска.
+**A sleek little control panel for single-player *Dave the Diver*: infinite oxygen, no weight limit, infinite ammo, speed and damage multipliers, gold on demand, and one-key teleports to your quest objectives.**
+Everything toggles live, mid-dive. No restarts, no menus, no fuss.
 
-![Version](https://img.shields.io/badge/версия-1.4-29d3ff)
+![Version](https://img.shields.io/badge/version-1.5-29d3ff)
 ![Game](https://img.shields.io/badge/Dave%20the%20Diver-Steam%20(Mono)-0aa6e0)
 ![BepInEx](https://img.shields.io/badge/BepInEx-5.4.23.4-6f42c1)
 ![Python](https://img.shields.io/badge/Python-3.8%2B-3776ab)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d6)
+![Languages](https://img.shields.io/badge/UI-EN%20%7C%20RU%20%7C%20UA-3ee08f)
 
-Автор: **davesic**
+Made by **davesic**
 
-<img src="docs/screenshots/main-window.png" alt="Главное окно панели модов" width="420">
+<img src="docs/screenshots/main-window.png" alt="Mod panel main window" width="420">
 
 </div>
 
-> **English:** A lightweight mod panel for *Dave the Diver* (Steam, Mono build). A BepInEx 5 plugin plus a Python/Tkinter control window.
-> Toggle infinite oxygen, no weight limit, infinite ammo, a speed multiplier and a damage multiplier, add gold, and teleport to active quest targets or photo spots. Changes apply live in-game. In-game hotkeys F4–F11 are included.
+---
+
+## 📑 Table of contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+  - [Diving: oxygen, weight, ammo, speed, damage](#diving)
+  - [Navigation: teleports](#navigation)
+  - [Gold](#gold)
+  - [Game: launch, install, status](#game)
+  - [Language](#language)
+- [Hotkeys](#hotkeys)
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Config files](#config-files)
+- [Building the plugin from source](#building)
+- [Uninstalling](#uninstalling)
+- [Troubleshooting / FAQ](#faq)
+- [Keeping your saves safe](#saves)
+- [Credits & licenses](#credits)
 
 ---
 
-## 📑 Содержание
+<a id="features"></a>
+## ✨ Features
 
-- [Возможности](#-возможности)
-- [Скриншоты](#-скриншоты)
-- [Требования](#-требования)
-- [Установка](#-установка)
-- [Как пользоваться](#-как-пользоваться)
-  - [Погружение: кислород, вес, патроны, скорость, урон](#погружение)
-  - [Навигация: телепорт](#навигация)
-  - [Золото](#золото)
-  - [Игра: запуск, установка, статус](#игра)
-- [Горячие клавиши](#-горячие-клавиши)
-- [Как это устроено](#-как-это-устроено)
-- [Структура репозитория](#-структура-репозитория)
-- [Файлы настроек](#-файлы-настроек)
-- [Сборка плагина из исходников](#-сборка-плагина-из-исходников)
-- [Удаление](#-удаление)
-- [Решение проблем (FAQ)](#-решение-проблем-faq)
-- [Безопасность сохранений](#-безопасность-сохранений)
-- [Благодарности и лицензии](#-благодарности-и-лицензии)
-
----
-
-## ✨ Возможности
-
-| | Мод | Что делает | Хоткей |
+| | Mod | What it does | Hotkey |
 |---|---|---|:---:|
-| 🫧 | **Безлимитный кислород** | Кислород не тратится со временем и пополняется до максимума после ударов | `F5` |
-| 🎒 | **Без веса** | Можно поднимать что угодно, нет замедления и штрафа за перегруз | `F6` |
-| 🔫 | **Бесконечные патроны** | Ружьё Дэйва не тратит патроны, магазин всегда полный | `F7` |
-| ⚡ | **Ускорение Дэйва** | Множитель скорости плавания от **x0.5** до **x5** (ползунок) | `F8` |
-| ⚔️ | **Множитель урона** | Урон Дэйва (гарпун, ружьё, нож и др.) умножается от **x1** до **x10** (ползунок) | `F4` |
-| 🧭 | **Телепорт к цели квеста** | Переносит к активной цели, которую сейчас показывает игра; повторное нажатие ведёт к следующей | `F9` |
-| 📸 | **Телепорт к фото-точке** | Перебирает фото-зоны в текущей локации | `F10` |
-| ↩️ | **Назад** | Возвращает туда, где вы были до телепорта | `F11` |
-| 💰 | **Золото** | Добавляет указанную сумму на счёт | — |
+| 🫧 | **Infinite oxygen** | Your O₂ never ticks down and refills to max after you take a hit | `F5` |
+| 🎒 | **No weight limit** | Haul as much loot as you want, with no overweight slowdown or penalty | `F6` |
+| 🔫 | **Infinite ammo** | Dave's gun never runs dry; the mag stays full | `F7` |
+| ⚡ | **Speed boost** | Swim-speed multiplier from **x0.5** to **x5** (slider) | `F8` |
+| ⚔️ | **Damage multiplier** | Dave's damage (harpoon, guns, melee and more) scaled from **x1** to **x10** (slider) | `F4` |
+| 🧭 | **Warp to quest target** | Jumps you to whatever objective the game is currently pointing at; press again to cycle to the next one | `F9` |
+| 📸 | **Warp to photo spot** | Cycles through the photo zones in your current area | `F10` |
+| ↩️ | **Go back** | Takes you right back to where you were before the warp | `F11` |
+| 💰 | **Gold** | Adds any amount of gold to your wallet | — |
 
-Ещё:
+On top of that:
 
-- ✅ Всё работает **на лету**: щёлкнули переключатель, и через полсекунды эффект уже в игре.
-- ✅ **Хоткеи прямо в игре** показывают надпись вверху экрана, а окно само обновляет переключатели.
-- ✅ Установка BepInEx и плагина **в один клик** из окна.
-- ✅ Тёмное оформление в одном стиле, включая шапку окна Windows.
-- ✅ Не нужен `pip`, хватает обычного Python.
-- ✅ Открытый исходный код плагина (C#).
-
----
-
-## 🖼 Скриншоты
-
-### Главное окно
-
-<img src="docs/screenshots/main-window.png" alt="Главное окно" width="420">
-
-### Моды в игре
-
-Кислород полный, а Дэйв свободно плывёт с грузом **89 кг при лимите 19 кг**: моды «Безлимитный кислород» и «Без веса» работают.
-
-<img src="docs/screenshots/ingame-hud.png" alt="HUD: кислород 180 и вес 89/19 кг" width="420">
-
-<img src="docs/screenshots/ingame-dive.png" alt="Погружение с включёнными модами" width="720">
+- ✅ **Live toggles.** Flip a switch and it's active in-game within half a second.
+- ✅ **In-game hotkeys** with on-screen popups; the panel syncs its switches automatically.
+- ✅ **One-click install** of BepInEx and the plugin, straight from the panel.
+- ✅ **Three UI languages**: English, Russian and Ukrainian. In-game popups follow your pick.
+- ✅ **Fully themed dark UI**, Windows title bar included.
+- ✅ **Zero dependencies**: plain Python, no `pip install` required.
+- ✅ **Open-source plugin** (C#), easy to read and tweak.
 
 ---
 
-## 📋 Требования
+<a id="screenshots"></a>
+## 🖼 Screenshots
 
-| Что | Версия / примечание |
+### Main window
+
+<img src="docs/screenshots/main-window.png" alt="Main window" width="420">
+
+### Three languages, one click
+
+<img src="docs/screenshots/languages.png" alt="EN / RU / UA language switcher" width="900">
+
+---
+
+<a id="requirements"></a>
+## 📋 Requirements
+
+| What | Version / notes |
 |---|---|
-| **Windows** | 10 или 11 (цветная шапка окна только в Windows 11, в Windows 10 она просто тёмная) |
-| **Dave the Diver** | Steam-версия. Панель рассчитана на сборку игры на **Mono** (в папке игры есть `MonoBleedingEdge` и `DaveTheDiver_Data\Managed`) |
-| **Python** | 3.8 или новее, с Tkinter (в официальном установщике с python.org он есть по умолчанию) |
-| **BepInEx** | 5.4.23.4. Уже лежит в `payload/`, отдельно качать не нужно |
+| **Windows** | 10 or 11 (the coloured title bar is Windows 11 only; on Windows 10 it's simply dark) |
+| **Dave the Diver** | Steam version. The panel targets the **Mono** build of the game (your game folder has `MonoBleedingEdge` and `DaveTheDiver_Data\Managed`) |
+| **Python** | 3.8 or newer, with Tkinter (included by default in the official python.org installer) |
+| **BepInEx** | 5.4.23.4. Already bundled in `payload/`, nothing extra to download |
 
-> ⚠️ **Wand / WeMod и другие трейнеры не запускайте одновременно** с этой панелью: они могут конфликтовать.
+> ⚠️ **Don't run Wand, WeMod or other trainers at the same time.** They can clash with this plugin.
 
-> ℹ️ Как проверить, что у вас Mono-сборка: откройте папку игры. Если там есть `GameAssembly.dll` и нет папки `DaveTheDiver_Data\Managed`, это IL2CPP-сборка, и плагин в ней работать не будет.
+> ℹ️ **Not sure which build you have?** Open the game folder. If you see `GameAssembly.dll` and there's no `DaveTheDiver_Data\Managed` folder, you're on an IL2CPP build, and this plugin won't load there.
 
 ---
 
-## 🚀 Установка
+<a id="installation"></a>
+## 🚀 Installation
 
-### Вариант 1: через окно (рекомендуется)
+### Option 1: through the panel (recommended)
 
-1. **Скачайте репозиторий**: `Code → Download ZIP` или `git clone`. Распакуйте в любую папку.
-2. **Закройте игру**, если она запущена.
-3. Запустите окно:
+1. **Grab the mod**: download the ZIP from the [Releases](../../releases) page (or `Code → Download ZIP`, or `git clone`) and extract it anywhere.
+2. **Close the game** if it's running.
+3. Launch the panel:
    ```bash
    python dave_mods.py
    ```
-   (или просто двойной клик по `dave_mods.py`)
-4. Внизу, в карточке **«Игра»**, проверьте путь к игре. По умолчанию это
-   `D:\Steam\steamapps\common\Dave the Diver`. Если игра у вас в другом месте, нажмите **«изменить»** и выберите папку, где лежит `DaveTheDiver.exe`.
+   (or just double-click `dave_mods.py`)
+4. In the **Game** card at the bottom, check the game path. It defaults to
+   `D:\Steam\steamapps\common\Dave the Diver`. If yours lives somewhere else, hit **change** and pick the folder that contains `DaveTheDiver.exe`.
 
-   > 💡 Путь можно найти в Steam: правый клик по игре → **Управление** → **Просмотреть локальные файлы**.
+   > 💡 Quick way to find it: in Steam, right-click the game → **Manage** → **Browse local files**.
 
-5. Нажмите **«Установить мод»**. Окно скопирует BepInEx и плагин в папку игры.
-6. Нажмите **«▶ Играть»**. Первый запуск с BepInEx может идти на 10–30 секунд дольше обычного, это нормально.
+5. Click **Install mod**. The panel copies BepInEx and the plugin into the game folder.
+6. Click **▶ Play**. The first launch with BepInEx takes an extra 10–30 seconds. That's normal.
 
-<img src="docs/screenshots/game.png" alt="Карточка «Игра»" width="420">
+<img src="docs/screenshots/game.png" alt="Game card" width="420">
 
-Когда всё на месте, в карточке **«Игра»** горят три зелёных индикатора: **BepInEx**, **плагин**, **игра запущена**.
+Once you're set, the **Game** card shows three green indicators: **BepInEx**, **plugin** and **game running**.
 
-### Вариант 2: вручную
+### Option 2: manual install
 
-1. Скопируйте **всё содержимое** папки `payload/` в папку игры (туда, где `DaveTheDiver.exe`), с заменой файлов.
-   В итоге в папке игры должны появиться:
+1. Copy **everything inside** `payload/` into the game folder (next to `DaveTheDiver.exe`), overwriting when asked.
+   You should end up with:
    ```
    Dave the Diver/
    ├── winhttp.dll
    ├── doorstop_config.ini
    ├── .doorstop_version
    └── BepInEx/
-       ├── core/            ← файлы BepInEx
+       ├── core/            ← BepInEx files
        ├── config/          ← BepInEx.cfg, dave_toggles.ini
        └── plugins/
            └── DaveToggles/
                └── DaveToggles.dll
    ```
-2. Запустите игру через Steam.
-3. Для управления запускайте `dave_mods.py`, или пользуйтесь только хоткеями F4–F11.
+2. Launch the game through Steam.
+3. Control everything with `dave_mods.py`, or go keyboard-only with the F4–F11 hotkeys.
 
 ---
 
-## 🎮 Как пользоваться
+<a id="usage"></a>
+## 🎮 Usage
 
-<a id="погружение"></a>
-### 🫧 Погружение: кислород, вес, патроны, скорость, урон
+<a id="diving"></a>
+### 🫧 Diving: oxygen, weight, ammo, speed, damage
 
-<img src="docs/screenshots/mods.png" alt="Карточка «Погружение»" width="420">
+<img src="docs/screenshots/mods.png" alt="Diving card" width="420">
 
-- Щёлкните переключатель, и мод включится в игре примерно через полсекунды.
-- **Безлимитный кислород.** Кислород перестаёт убывать с каждым вдохом и подтягивается до максимума после ударов. Учтите, что в Dave the Diver кислород одновременно и здоровье, так что с этим модом утонуть практически невозможно.
-- **Без веса.** Убирает замедление от перегруза и разрешает поднимать предметы сверх лимита. Счётчик килограммов в интерфейсе игры **продолжает показывать реальный вес** (красным): это нормально, штрафа нет.
-- **Бесконечные патроны.** Действует только на оружие Дэйва, у врагов патроны тратятся как обычно. Если включили мод с пустым магазином, перезарядитесь один раз, дальше патроны не кончатся.
-- **Ускорение Дэйва.** Включите переключатель и выберите множитель ползунком (от x0.5 до x5, шаг 0.1). Значение применяется, когда вы отпускаете ползунок. В заскриптованных сценах ускорение автоматически не действует, чтобы не ломать сюжет.
-- **Множитель урона.** Включите переключатель и выберите множитель (от x1 до x10, шаг 0.5). Умножается только урон, который **наносит Дэйв**: по рыбам, врагам, боссам и разрушаемым объектам. Урон по самому Дэйву не меняется. Множитель срабатывает до бонусов игры за слабые места, поэтому критические попадания тоже усиливаются.
+- Flip a switch and the mod kicks in roughly half a second later.
+- **Infinite oxygen.** Your O₂ stops draining with every breath and gets topped back up after hits. Remember that in *Dave the Diver* oxygen doubles as your health bar, so with this on you're practically unkillable.
+- **No weight limit.** Removes the overweight slowdown and lets you keep picking stuff up past your cap. The in-game weight counter **still shows the real number** (in red). That's expected: there's no penalty.
+- **Infinite ammo.** Only affects Dave's weapons; enemies still burn through ammo as usual. If you switch it on with an empty mag, reload once and you're set for good.
+- **Speed boost.** Turn it on and set the multiplier with the slider (x0.5 to x5, 0.1 steps). The value applies when you let go of the slider. It automatically sits out scripted sequences so it won't break story scenes.
+- **Damage multiplier.** Turn it on and pick a multiplier (x1 to x10, 0.5 steps). Only damage **dealt by Dave** is scaled: fish, enemies, bosses and breakables. Damage you take is unchanged. The multiplier is applied before the game's weak-spot bonus, so crits get boosted too.
 
-<a id="навигация"></a>
-### 🧭 Навигация: телепорт
+<a id="navigation"></a>
+### 🧭 Navigation: teleports
 
-<img src="docs/screenshots/navigation.png" alt="Карточка «Навигация»" width="420">
+<img src="docs/screenshots/navigation.png" alt="Navigation card" width="420">
 
-| Кнопка | Что делает |
+| Button | What it does |
 |---|---|
-| **К цели квеста** (`F9`) | Переносит Дэйва к ближайшей **активной** цели квеста. Повторное нажатие ведёт к следующей цели, если частей несколько. Когда все цели обойдены, обход начинается заново |
-| **К фото-точке** (`F10`) | Так же по кругу перебирает фото-зоны текущей локации |
-| **Назад** (`F11`) | Возвращает туда, где вы были до последнего телепорта. Нажмите ещё раз, чтобы снова вернуться к цели |
+| **Quest target** (`F9`) | Warps Dave to the nearest **active** quest objective. Press again to hop to the next one if the quest has several parts. Once you've visited them all, the cycle starts over |
+| **Photo spot** (`F10`) | Same deal, cycling through the photo zones in the current area |
+| **Go back** (`F11`) | Returns you to where you were before the last warp. Press it again to bounce back to the target |
 
-**Как выбираются цели.** Плагин не хранит список координат, а спрашивает саму игру, какие цели квестов сейчас активны. Это те же объекты, на которые указывают стрелка-метка, радар сигнала, точки «доплыть сюда» и места для осмотра. Поэтому телепорт **подстраивается под любой квест**, в том числе многоэтапный.
+**How targets are picked.** The plugin doesn't rely on a hardcoded list of coordinates. It asks the game itself which quest objectives are live right now: the same objects the waypoint marker, the signal radar, "swim here" triggers and investigation spots point to. That's why warps **adapt to any quest**, multi-step ones included.
 
-Вверху экрана игры появляется подсказка, например:
+You'll see a popup at the top of the screen, for example:
 
 ```
-Цель квеста 1/3 · 45 м
+Quest target 1/3 · 45 m
 ```
 
-Если точка назначения оказалась внутри камня, плагин ищет свободное место рядом и гасит инерцию, чтобы Дэйва не унесло.
+If the destination is inside a rock, the plugin looks for a free spot nearby and kills your momentum so Dave doesn't drift off.
 
-> ⚠️ **Ограничения телепорта**
-> - Работает **только во время погружения** и **только внутри текущей локации**. Если цель в другой зоне (например, в деревне морского народа), туда нужно сначала попасть обычным путём.
-> - Если игра ещё не активировала цель (например, сначала нужен разговор), появится «Целей квеста в этой локации нет». Это ожидаемо.
-> - Если вас занесло не туда, нажмите **«Назад»** (`F11`).
+> ⚠️ **Teleport limitations**
+> - Works **only while diving** and **only within the current area**. If the objective is in a different zone (say, the Sea People Village), you'll need to get there the normal way first.
+> - If the game hasn't activated the objective yet (for example, you still need to talk to someone), you'll get "No quest targets in this area". That's expected.
+> - Ended up somewhere weird? Hit **Go back** (`F11`).
 
-<a id="золото"></a>
-### 💰 Золото
+<a id="gold"></a>
+### 💰 Gold
 
-<img src="docs/screenshots/gold.png" alt="Карточка «Золото»" width="420">
+<img src="docs/screenshots/gold.png" alt="Gold card" width="420">
 
-1. Впишите сумму в поле (только цифры, до 999 999 999) или нажмите быструю кнопку: **+1 000**, **+10 000**, **+100 000**, **+1 000 000**.
-2. Нажмите **«Добавить»** или `Enter`.
-3. Когда золото начислено, в игре появится надпись `Золото: +N`, а в окне `✓ Добавлено +N золота`.
+1. Type an amount (digits only, up to 999 999 999) or tap a preset: **+1 000**, **+10 000**, **+100 000**, **+1 000 000**.
+2. Hit **Add** or press `Enter`.
+3. When the gold lands, you'll see `Gold: +N` in-game and `✓ Added +N gold` in the panel.
 
-> ℹ️ Золото добавляется, **когда в игре загружено сохранение**. Если нажать «Добавить» в главном меню или при закрытой игре, сумма встанет в очередь и начислится при следующей загрузке сейва. Несколько нажатий подряд суммируются.
+> ℹ️ Gold is added **once a save is loaded**. If you click **Add** on the main menu or with the game closed, the amount is queued and credited the next time you load a save. Multiple clicks stack.
 
-<a id="игра"></a>
-### 🕹 Игра: запуск, установка, статус
+<a id="game"></a>
+### 🕹 Game: launch, install, status
 
-| Элемент | Назначение |
+| Element | Purpose |
 |---|---|
-| **● BepInEx** | Зелёный: загрузчик модов установлен и включён. Серый: выключен. Красный: не установлен |
-| **● плагин** | Есть ли `DaveToggles.dll` в папке игры |
-| **● игра запущена** | Запущен ли `DaveTheDiver.exe` |
-| **▶ Играть** | Запуск игры через Steam |
-| **Установить мод** | (Пере)установить BepInEx и плагин. Ваши настройки в `BepInEx/config` не затираются |
-| **BepInEx: выкл / вкл** | Полностью отключить или включить все моды (переименовывает `winhttp.dll`). Удобно, чтобы поиграть «чисто» |
-| **изменить** | Выбрать другую папку игры. Путь запоминается в `settings.json` |
+| **● BepInEx** | Green: mod loader installed and enabled. Grey: disabled. Red: not installed |
+| **● plugin** | Whether `DaveToggles.dll` is in the game folder |
+| **● game running** | Whether `DaveTheDiver.exe` is running |
+| **▶ Play** | Launches the game through Steam |
+| **Install mod** | (Re)installs BepInEx and the plugin. Your settings in `BepInEx/config` are never overwritten |
+| **Disable / Enable BepInEx** | Turns all mods fully off or on (renames `winhttp.dll`). Handy for a clean, unmodded run |
+| **change** | Pick a different game folder. The path is remembered in `settings.json` |
+
+<a id="language"></a>
+### 🌐 Language
+
+Use the **EN | RU | UA** switcher in the top-right corner of the panel. The whole UI switches instantly, and the in-game popups follow along. Your choice is saved, so the panel opens in the same language next time.
 
 ---
 
-## ⌨️ Горячие клавиши
+<a id="hotkeys"></a>
+## ⌨️ Hotkeys
 
-Работают **прямо в игре**, сворачивать её не нужно.
+They work **right in the game**, no alt-tabbing needed.
 
-| Клавиша | Действие |
+| Key | Action |
 |:---:|---|
-| `F4` | Множитель урона: вкл/выкл (с множителем из ползунка) |
-| `F5` | Безлимитный кислород: вкл/выкл |
-| `F6` | Без веса: вкл/выкл |
-| `F7` | Бесконечные патроны: вкл/выкл |
-| `F8` | Ускорение Дэйва: вкл/выкл (с множителем из ползунка) |
-| `F9` | Телепорт к цели квеста (следующая цель при повторном нажатии) |
-| `F10` | Телепорт к фото-точке |
-| `F11` | Назад, на место до телепорта |
+| `F4` | Damage multiplier on/off (uses the slider value) |
+| `F5` | Infinite oxygen on/off |
+| `F6` | No weight limit on/off |
+| `F7` | Infinite ammo on/off |
+| `F8` | Speed boost on/off (uses the slider value) |
+| `F9` | Warp to quest target (press again for the next one) |
+| `F10` | Warp to photo spot |
+| `F11` | Go back to where you were before the warp |
 
-При нажатии вверху экрана игры на 2–3 секунды появляется подсказка (например, `Кислород: ВКЛ`), а переключатели в окне меняются сами.
+Each press shows a popup at the top of the screen for 2–3 seconds (e.g. `Infinite oxygen: ON`), and the panel's switches update on their own.
 
 ---
 
-## 🔧 Как это устроено
+<a id="how-it-works"></a>
+## 🔧 How it works
 
 ```mermaid
 flowchart LR
-    UI["🪟 dave_mods.py<br/>(окно на Tkinter)"]
+    UI["🪟 dave_mods.py<br/>(Tkinter panel)"]
     INI["📄 BepInEx/config/<br/>dave_toggles.ini"]
     CMD["📄 BepInEx/config/<br/>dave_commands.txt"]
-    PLG["🧩 DaveToggles.dll<br/>(плагин BepInEx)"]
+    PLG["🧩 DaveToggles.dll<br/>(BepInEx plugin)"]
     GAME["🤿 Dave the Diver"]
-    UI -- "переключатели, скорость" --> INI
-    UI -- "золото, телепорт" --> CMD
-    INI -- "читает каждые 0.5 с" --> PLG
-    CMD -- "выполняет и удаляет" --> PLG
-    PLG -- "Harmony-патчи" --> GAME
-    PLG -- "хоткеи F4–F8 → запись" --> INI
+    UI -- "toggles, sliders, language" --> INI
+    UI -- "gold, teleports" --> CMD
+    INI -- "re-read every 0.5 s" --> PLG
+    CMD -- "executed, then removed" --> PLG
+    PLG -- "Harmony patches" --> GAME
+    PLG -- "hotkeys F4–F8 → write back" --> INI
 ```
 
-- **BepInEx 5** загружает плагин в игру при старте (через `winhttp.dll` / Doorstop).
-- **Плагин `DaveToggles.dll`** с помощью Harmony подменяет поведение нескольких методов игры:
+- **BepInEx 5** loads the plugin when the game starts (via `winhttp.dll` / Doorstop).
+- **The `DaveToggles.dll` plugin** uses Harmony to hook a handful of game methods:
 
-  | Мод | Что патчится |
+  | Mod | What gets patched |
   |---|---|
-  | Кислород | `PlayerBreathHandler.BreathUpdate`: пропуск списания кислорода; `PlayerBreathHandler.Update`: долив до максимума |
-  | Вес | `LootBox.CheckOverloadedState` (разрешить подбор) и `LootBox.RefreshOverweight` (снять штраф) |
-  | Патроны | `GunWeaponHandler.DecreaseBullet`: не списывать патрон у оружия игрока |
-  | Скорость | `PlayerCharacter.DetermineMoveSpeed`: умножение итоговой скорости |
-  | Урон | `Damageable.TakeDamage`: умножение `AttackData.damage`, если атакует Дэйв |
-  | Золото | вызов игрового `CommonDefine.AddPlayerGoods(gold, N)` |
-  | Телепорт | поиск активных `MissionTargetIndicator` / `MissionTargetRadar` / `MissionTargetDestination` / `MissionTargetInvestigate` и `PhotoZone`, перемещение через `PlayerCharacter.SetPosition` |
+  | Oxygen | `PlayerBreathHandler.BreathUpdate`: skips the oxygen drain; `PlayerBreathHandler.Update`: tops O₂ back up |
+  | Weight | `LootBox.CheckOverloadedState` (allow pickups) and `LootBox.RefreshOverweight` (drop the penalty) |
+  | Ammo | `GunWeaponHandler.DecreaseBullet`: no ammo spent by the player's gun |
+  | Speed | `PlayerCharacter.DetermineMoveSpeed`: multiplies the final swim speed |
+  | Damage | `Damageable.TakeDamage`: scales `AttackData.damage` when Dave is the attacker |
+  | Gold | calls the game's own `CommonDefine.AddPlayerGoods(gold, N)` |
+  | Teleport | finds active `MissionTargetIndicator` / `MissionTargetRadar` / `MissionTargetDestination` / `MissionTargetInvestigate` and `PhotoZone` objects, then moves Dave via `PlayerCharacter.SetPosition` |
 
-- **Окно `dave_mods.py`** просто пишет текстовые файлы, поэтому его можно закрывать и открывать в любой момент, игре это не мешает. Тёмная шапка окна делается через системный API Windows (DWM), так что кнопки свернуть/закрыть и привязка к краям экрана остаются родными.
-- Все обращения к классам игры идут через рефлексию. Если после обновления игры какой-то метод исчезнет, отключится только соответствующий мод, а в логе появится ошибка. Игра при этом не упадёт.
+- **The `dave_mods.py` panel** just writes plain text files, so you can close and reopen it whenever you like without touching the game. The dark title bar uses the Windows DWM API, so the native minimise/close buttons and window snapping keep working.
+- Most game classes are accessed via reflection. If a game update renames a method, only that one mod switches off and an error shows up in the log; the game itself keeps running.
 
 ---
 
-## 📁 Структура репозитория
+<a id="repository-layout"></a>
+## 📁 Repository layout
 
 ```
 dave_mods/
-├── dave_mods.py              ← окно управления (запускать его)
+├── dave_mods.py              ← the control panel (run this)
 ├── README.md
 ├── .gitignore
 ├── docs/
-│   └── screenshots/          ← картинки для README
-├── payload/                  ← то, что копируется в папку игры
+│   └── screenshots/          ← images for this README
+├── payload/                  ← everything that gets copied into the game folder
 │   ├── winhttp.dll           ← BepInEx / Doorstop
 │   ├── doorstop_config.ini
 │   ├── .doorstop_version
@@ -282,168 +291,175 @@ dave_mods/
 │       ├── core/             ← BepInEx 5.4.23.4 + HarmonyX
 │       ├── config/
 │       │   ├── BepInEx.cfg       ← HideManagerGameObject = true
-│       │   └── dave_toggles.ini  ← настройки по умолчанию (всё выкл.)
+│       │   └── dave_toggles.ini  ← defaults (everything off)
 │       └── plugins/DaveToggles/DaveToggles.dll
 └── plugin_src/
-    ├── DaveToggles.cs        ← исходник плагина
-    └── DaveToggles.csproj    ← проект для сборки
+    ├── DaveToggles.cs        ← plugin source
+    └── DaveToggles.csproj    ← build project
 ```
 
 ---
 
-## 📝 Файлы настроек
+<a id="config-files"></a>
+## 📝 Config files
 
-Все файлы лежат в `<папка игры>\BepInEx\config\`.
+All of these live in `<game folder>\BepInEx\config\`.
 
-### `dave_toggles.ini`: постоянные настройки
+### `dave_toggles.ini`: persistent settings
 
 ```ini
-infinite_oxygen=1     ; безлимитный кислород (1 = вкл, 0 = выкл)
-no_weight=1           ; без веса
-infinite_ammo=0       ; бесконечные патроны
-speed_enabled=1       ; ускорение включено
-speed=2.00            ; множитель скорости (0.5 … 5.0)
-damage_enabled=1      ; множитель урона включён
-damage=3.00           ; множитель урона (1.0 … 10.0)
+infinite_oxygen=1     ; infinite oxygen (1 = on, 0 = off)
+no_weight=1           ; no weight limit
+infinite_ammo=0       ; infinite ammo
+speed_enabled=1       ; speed boost on
+damage_enabled=1      ; damage multiplier on
+speed=2.00            ; speed multiplier (0.5 … 5.0)
+damage=3.00           ; damage multiplier (1.0 … 10.0)
+lang=en               ; in-game popup language: en | ru | uk
 ```
 
-Файл можно править и вручную, даже при запущенной игре: плагин перечитает его в течение полусекунды.
+You can edit this by hand even while the game is running; the plugin picks up the change within half a second.
 
-### `dave_commands.txt`: разовые команды
+### `dave_commands.txt`: one-shot commands
 
-Окно создаёт этот файл, плагин выполняет команды и удаляет их.
+The panel creates this file; the plugin runs the commands and removes them.
 
 ```ini
-add_gold=10000        ; добавить золото
+add_gold=10000        ; add gold
 teleport=quest        ; quest | photo | back
 ```
 
-### `BepInEx\LogOutput.log`: лог
+### `BepInEx\LogOutput.log`: the log
 
-Сюда пишется всё, что делает плагин: загрузку, переключения, телепорты (с названием объекта и координатами) и ошибки. **Прикладывайте этот файл, если сообщаете о проблеме.**
+Everything the plugin does ends up here: startup, toggles, teleports (with the target object's name and coordinates) and errors. **Please attach this file when reporting a bug.**
 
 ---
 
-## 🛠 Сборка плагина из исходников
+<a id="building"></a>
+## 🛠 Building the plugin from source
 
-Готовый `DaveToggles.dll` уже лежит в `payload/`. Собирать его заново нужно, только если вы меняете код.
+A prebuilt `DaveToggles.dll` already ships in `payload/`. You only need to rebuild if you change the code.
 
-**Нужно:** [.NET SDK](https://dotnet.microsoft.com/download) 6.0 или новее и **установленный в игру BepInEx** (из него берутся `BepInEx.dll` и `0Harmony.dll`).
+**You'll need:** the [.NET SDK](https://dotnet.microsoft.com/download) 6.0 or newer, plus **BepInEx installed in the game** (that's where `BepInEx.dll` and `0Harmony.dll` come from).
 
 ```bash
 cd plugin_src
 dotnet build -c Release -p:GamePath="D:\Steam\steamapps\common\Dave the Diver"
 ```
 
-Результат: `plugin_src\bin\Release\netstandard2.0\DaveToggles.dll`. Скопируйте его в
-`<папка игры>\BepInEx\plugins\DaveToggles\` (и в `payload/BepInEx/plugins/DaveToggles/`, чтобы кнопка «Установить мод» ставила новую версию).
+Output: `plugin_src\bin\Release\netstandard2.0\DaveToggles.dll`. Copy it to
+`<game folder>\BepInEx\plugins\DaveToggles\` (and to `payload/BepInEx/plugins/DaveToggles/` so the **Install mod** button ships your new build).
 
-> Проект компилируется прямо против библиотек игры из `DaveTheDiver_Data\Managed` и не требует NuGet-пакетов.
+> The project compiles directly against the game's own libraries in `DaveTheDiver_Data\Managed`; no NuGet packages required.
 
 ---
 
-## 🗑 Удаление
+<a id="uninstalling"></a>
+## 🗑 Uninstalling
 
-**Временно отключить:** кнопка **«BepInEx: выкл»** в окне. Включить обратно можно той же кнопкой.
+**Temporarily:** click **Disable BepInEx** in the panel. Same button turns it back on.
 
-**Удалить полностью:** закройте игру и удалите из папки игры:
+**For good:** close the game and delete these from the game folder:
 
 ```
 winhttp.dll
 doorstop_config.ini
 .doorstop_version
-BepInEx\          (папку целиком)
+BepInEx\          (the whole folder)
 ```
 
-Либо в Steam: **Свойства → Установленные файлы → Проверить целостность файлов**. Steam вернёт оригинальные файлы (сами файлы BepInEx при этом могут остаться, их удалите вручную).
+Alternatively, in Steam: **Properties → Installed Files → Verify integrity of game files**. Steam restores the original files (BepInEx's own files may stick around; delete them by hand).
 
 ---
 
-## ❓ Решение проблем (FAQ)
+<a id="faq"></a>
+## ❓ Troubleshooting / FAQ
 
 <details>
-<summary><b>В окне «● плагин» или «● BepInEx» горит красным</b></summary>
+<summary><b>"● plugin" or "● BepInEx" is red in the panel</b></summary>
 
-Проверьте путь к игре (внизу окна, «изменить»), закройте игру и нажмите **«Установить мод»**.
+Double-check the game path (bottom of the panel, **change**), close the game and hit **Install mod**.
 </details>
 
 <details>
-<summary><b>Переключатели не действуют в игре</b></summary>
+<summary><b>The toggles don't do anything in-game</b></summary>
 
-1. Убедитесь, что игра была **запущена после установки** мода. Плагин подхватывается только при старте игры.
-2. Откройте `BepInEx\LogOutput.log` и найдите строку `Dave Toggles загружен`.
-   - Строки нет, значит BepInEx не запустился. Проверьте, что `winhttp.dll` лежит рядом с `DaveTheDiver.exe`, и что антивирус его не удалил.
-   - Есть строки `Не удалось применить Patch_...`, значит игра обновилась и какой-то метод изменился. Пришлите лог.
-3. Не запускайте одновременно Wand/WeMod.
+1. Make sure the game was **launched after installing** the mod. The plugin only loads on game start.
+2. Open `BepInEx\LogOutput.log` and look for `Dave Toggles loaded`.
+   - Not there? BepInEx didn't start. Check that `winhttp.dll` sits next to `DaveTheDiver.exe` and that your antivirus didn't quarantine it.
+   - Seeing `Failed to apply Patch_...`? The game got updated and a method changed. Send over the log.
+3. Don't run Wand/WeMod alongside it.
 </details>
 
 <details>
-<summary><b>Хоткеи F4–F11 не работают</b></summary>
+<summary><b>Hotkeys F4–F11 don't work</b></summary>
 
-- Окно игры должно быть активным (в фокусе).
-- На ноутбуках F-клавиши часто срабатывают только вместе с `Fn`.
-- Проверьте лог на ошибки.
+- The game window needs to be focused.
+- On laptops, F-keys often need `Fn` held down.
+- Check the log for errors.
 </details>
 
 <details>
-<summary><b>Золото не добавляется</b></summary>
+<summary><b>Gold isn't being added</b></summary>
 
-Золото начисляется только при **загруженном сохранении**. В главном меню команда ждёт в очереди. Загрузите сейв, и сумма придёт автоматически.
+Gold is credited only when **a save is loaded**. On the main menu the command waits in the queue. Load your save and it'll come through automatically.
 </details>
 
 <details>
-<summary><b>Телепорт пишет «Целей квеста в этой локации нет»</b></summary>
+<summary><b>Teleport says "No quest targets in this area"</b></summary>
 
-- Цель находится в другой локации: доберитесь туда обычным путём.
-- Игра ещё не активировала цель: сначала выполните предыдущий шаг (диалог, катсцена и т.п.).
-- Телепорт работает только в погружении, а не в ресторане или на лодке.
+- The objective is in a different area: get there the normal way.
+- The game hasn't activated it yet: finish the previous step first (dialogue, cutscene, etc.).
+- Teleports only work while diving, not in the restaurant or on the boat.
 </details>
 
 <details>
-<summary><b>После телепорта застрял / странная камера</b></summary>
+<summary><b>Stuck after a teleport / camera acting up</b></summary>
 
-Нажмите **«Назад»** (`F11`). Если повторяется, пришлите `LogOutput.log`: в нём указано, к какому объекту был телепорт.
+Hit **Go back** (`F11`). If it keeps happening, send `LogOutput.log`; it records which object you were warped to.
 </details>
 
 <details>
-<summary><b>Игра обновилась, и мод перестал работать</b></summary>
+<summary><b>The game updated and the mod stopped working</b></summary>
 
-Обновления Steam обычно не трогают BepInEx, но могут менять код игры. Нажмите **«Установить мод»**. Если не помогло, значит изменились внутренние методы игры, и плагину нужна правка: пришлите лог.
+Steam updates usually leave BepInEx alone, but they can change the game's code. Hit **Install mod** first. If that doesn't help, the game's internals have changed and the plugin needs a fix: open an issue with the log.
 </details>
 
 <details>
-<summary><b>Шапка окна осталась белой</b></summary>
+<summary><b>The title bar is still white</b></summary>
 
-Цвет шапки задаётся через Windows 11. В Windows 10 шапка будет просто тёмной, а в старых сборках Windows 10 может остаться стандартной: на работу панели это не влияет.
+Custom title bar colours are a Windows 11 feature. On Windows 10 the bar is just dark, and on very old Windows 10 builds it may stay default. Either way, the panel works fine.
 </details>
 
 <details>
-<summary><b>Окно не запускается: «No module named tkinter»</b></summary>
+<summary><b>The panel won't start: "No module named tkinter"</b></summary>
 
-Переустановите Python с [python.org](https://www.python.org/downloads/) и отметьте компонент **tcl/tk and IDLE**.
+Reinstall Python from [python.org](https://www.python.org/downloads/) and make sure the **tcl/tk and IDLE** component is checked.
 </details>
 
 ---
 
-## 💾 Безопасность сохранений
+<a id="saves"></a>
+## 💾 Keeping your saves safe
 
-- Моды меняют поведение игры **в памяти**. Файлы игры и сейвы напрямую они не трогают, кроме золота: оно записывается в сохранение при следующем автосейве игры.
-- Перед экспериментами (особенно с телепортом по сюжетным локациям) **сделайте копию сохранений**. Обычно они лежат в
+- The mods change the game's behaviour **in memory**. They don't touch game files or saves directly, except gold, which gets written to your save on the game's next autosave.
+- Before experimenting (especially teleporting around story areas), **back up your saves**. They're usually located in
   `%USERPROFILE%\AppData\LocalLow\nexon\DAVE THE DIVER\`
-- Мод предназначен **только для одиночной игры**.
+- This mod is meant for **single-player only**.
 
 ---
 
-## 🙏 Благодарности и лицензии
+<a id="credits"></a>
+## 🙏 Credits & licenses
 
-- [**BepInEx**](https://github.com/BepInEx/BepInEx): загрузчик плагинов для Unity (LGPL-2.1). В `payload/` лежит официальная сборка 5.4.23.4 без изменений.
-- [**HarmonyX**](https://github.com/BepInEx/HarmonyX): патчинг методов во время работы (MIT), входит в BepInEx.
-- *Dave the Diver* принадлежит **MINTROCKET / NEXON**. Этот проект неофициальный и никак с ними не связан.
+- [**BepInEx**](https://github.com/BepInEx/BepInEx): Unity plugin framework (LGPL-2.1). `payload/` contains the official, unmodified 5.4.23.4 build.
+- [**HarmonyX**](https://github.com/BepInEx/HarmonyX): runtime method patching (MIT), bundled with BepInEx.
+- *Dave the Diver* is owned by **MINTROCKET / NEXON**. This is an unofficial fan project and is not affiliated with or endorsed by them.
 
 ---
 
 <div align="center">
 
-Сделано **davesic** · 🤿 Приятных погружений!
+Made with 🫧 by **davesic** · Happy diving!
 
 </div>

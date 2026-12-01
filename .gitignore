@@ -8,10 +8,9 @@ venv/
 .idea/
 .vscode/
 
-# Локальные настройки окна (путь к игре)
+# Local panel settings (game path, language)
 settings.json
 
-# Сборка плагина
+# Plugin build output
 plugin_src/bin/
 plugin_src/obj/
-dave_mods/

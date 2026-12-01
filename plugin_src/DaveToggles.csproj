@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Сборка плагина Dave Toggles (BepInEx 5, Mono).
-    Использование:  dotnet build -c Release -p:GamePath="D:\Steam\steamapps\common\Dave the Diver"
-    Нужен установленный BepInEx в папке игры (он даёт BepInEx.dll и 0Harmony.dll).
+    Build project for the Dave Toggles plugin (BepInEx 5, Mono).
+    Usage:  dotnet build -c Release -p:GamePath="D:\Steam\steamapps\common\Dave the Diver"
+    Requires BepInEx installed in the game folder (it provides BepInEx.dll and 0Harmony.dll).
   -->
   <PropertyGroup>
     <AssemblyName>DaveToggles</AssemblyName>
@@ -12,7 +12,7 @@
     <GamePath Condition="'$(GamePath)' == ''">D:\Steam\steamapps\common\Dave the Diver</GamePath>
     <Managed>$(GamePath)\DaveTheDiver_Data\Managed</Managed>
     <BepInExCore>$(GamePath)\BepInEx\core</BepInExCore>
-    <!-- компилируем прямо против библиотек игры (Unity Mono), без NuGet -->
+    <!-- compile directly against the game's own libraries (Unity Mono), no NuGet -->
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
     <NoStdLib>true</NoStdLib>
     <NoConfig>true</NoConfig>
