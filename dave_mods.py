@@ -6,7 +6,7 @@ Dave the Diver — панель модов.
   * Это окно пишет BepInEx/config/dave_toggles.ini — плагин перечитывает его
     каждые полсекунды, поэтому всё срабатывает прямо во время игры.
   * Деньги отправляются командой через BepInEx/config/dave_commands.txt.
-  * В игре работают хоткеи F5–F8 — окно само подхватит изменения.
+  * В игре работают хоткеи F5–F11 — окно само подхватит изменения.
 
 Запуск: python dave_mods.py   (только стандартный Python, без pip)
 """
@@ -26,7 +26,7 @@ SETTINGS_FILE = APP_DIR / "settings.json"
 DEFAULT_GAME_DIR = r"D:\Steam\steamapps\common\Dave the Diver"
 STEAM_APP_ID = "1868140"
 GAME_EXE = "DaveTheDiver.exe"
-VERSION = "1.2"
+VERSION = "1.3"
 
 # --------------------------------------------------------------- оформление
 C = {
@@ -254,6 +254,7 @@ class App(tk.Tk):
 
         self._build_header()
         self._build_mods()
+        self._build_nav()
         self._build_gold()
         self._build_footer()
 
@@ -317,6 +318,45 @@ class App(tk.Tk):
                 self.slider.pack(side="left", padx=(36, 0))
                 self.slider.bind("<B1-Motion>", lambda e: (self.slider._drag(e), self._speed_preview()), add="")
                 self.slider.bind("<Button-1>", lambda e: (self.slider._drag(e), self._speed_preview()), add="")
+
+    def _build_nav(self):
+        card = Card(self, "Навигация", self.WIDTH - 24, 152, accent="#b48cff")
+        card.pack(padx=12, pady=6)
+        b = card.body
+        row = tk.Frame(b, bg=C["card"])
+        row.pack(fill="x")
+        specs = [("К цели квеста", "F9", "quest", "#7b5cff", "#9a82ff"),
+                 ("К фото-точке", "F10", "photo", "#2b8fd6", "#4fb0f0"),
+                 ("Назад", "F11", "back", C["card_hi"], C["line"])]
+        for text, hk, cmd, bg, hov in specs:
+            col = tk.Frame(row, bg=C["card"])
+            col.pack(side="left", padx=(0, 8))
+            Button(col, text, lambda c=cmd: self.send_teleport(c), width=136 if cmd != "back" else 124,
+                   height=40, bg=bg, hover=hov).pack()
+            tk.Label(col, text=hk, bg=C["card"], fg=C["muted"], font=(FONT, 8, "bold")).pack(pady=(3, 0))
+        self.nav_status = tk.Label(b, text="Повторное нажатие — к следующей цели. Работает в погружении, внутри текущей локации.",
+                                   bg=C["card"], fg=C["muted"], font=F_S, anchor="w", justify="left", wraplength=410)
+        self.nav_status.pack(fill="x", pady=(8, 0))
+
+    def send_teleport(self, what):
+        if not (self.gdir / GAME_EXE).exists():
+            messagebox.showerror("Ошибка", f"Не нашёл {GAME_EXE} в папке игры.")
+            return
+        if not self._running:
+            self.nav_status.config(text="Сначала запустите игру и начните погружение.", fg=C["red"])
+            return
+        self.append_command(f"teleport={what}")
+        names = {"quest": "к цели квеста", "photo": "к фото-точке", "back": "назад"}
+        self.nav_status.config(text=f"➜ Телепорт {names[what]} — смотрите надпись в игре.", fg="#b48cff")
+
+    def append_command(self, line):
+        lines = []
+        try:
+            lines = [l for l in self.cmd_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        except Exception:
+            pass
+        lines.append(line)
+        write_atomic(self.cmd_path, "\n".join(lines) + "\n")
 
     def _build_gold(self):
         card = Card(self, "Золото", self.WIDTH - 24, 178, accent=C["gold"])
@@ -443,14 +483,17 @@ class App(tk.Tk):
             return
         # если прошлая команда ещё не выполнена — суммируем
         total = amount
+        others = []
         try:
             for line in self.cmd_path.read_text(encoding="utf-8").splitlines():
                 if line.startswith("add_gold="):
                     total += int(line.split("=", 1)[1])
+                elif line.strip():
+                    others.append(line.strip())
         except Exception:
             pass
         try:
-            write_atomic(self.cmd_path, f"add_gold={total}\n")
+            write_atomic(self.cmd_path, "\n".join(others + [f"add_gold={total}"]) + "\n")
         except Exception as e:
             messagebox.showerror("Ошибка", str(e))
             return
@@ -460,6 +503,12 @@ class App(tk.Tk):
         else:
             self.gold_status.config(text=f"⏳ +{fmt_num(total)} в очереди — добавится, когда загрузите сохранение.",
                                     fg=C["gold"])
+
+    def _gold_pending_in_file(self):
+        try:
+            return any(l.startswith("add_gold=") for l in self.cmd_path.read_text(encoding="utf-8").splitlines())
+        except Exception:
+            return False
 
     # ---------- действия
     def pick_dir(self):
@@ -545,7 +594,7 @@ class App(tk.Tk):
             pass
 
         # команда с деньгами выполнена?
-        if self._pending_gold and not self.cmd_path.exists():
+        if self._pending_gold and not self._gold_pending_in_file():
             self.gold_status.config(text=f"✓ Добавлено +{fmt_num(self._pending_gold)} золота", fg=C["green"])
             self._pending_gold = 0
 
