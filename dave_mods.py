@@ -30,6 +30,7 @@ GAME_EXE = "DaveTheDiver.exe"
 MODS = {
     "infinite_oxygen": "Безлимитный кислород",
     "no_weight": "Без веса (нет перегруза)",
+    "infinite_ammo": "Бесконечные патроны",
 }
 
 

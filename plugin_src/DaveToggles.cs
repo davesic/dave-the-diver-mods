@@ -1,6 +1,6 @@
 // Dave Toggles — простой BepInEx 5 плагин для Dave the Diver.
 // Читает BepInEx/config/dave_toggles.ini (его пишет Python UI) и на лету
-// включает/выключает: бесконечный кислород и отсутствие перегруза.
+// включает/выключает: бесконечный кислород, отсутствие перегруза и бесконечные патроны.
 using System;
 using System.IO;
 using System.Reflection;
@@ -11,7 +11,7 @@ using UnityEngine;
 
 namespace DaveToggles
 {
-    [BepInPlugin(GUID, "Dave Toggles", "1.0.0")]
+    [BepInPlugin(GUID, "Dave Toggles", "1.1.0")]
     public class Plugin : BaseUnityPlugin
     {
         public const string GUID = "local.dave.toggles";
@@ -19,6 +19,7 @@ namespace DaveToggles
         internal static ManualLogSource Log;
         internal static bool InfiniteOxygen;
         internal static bool NoWeight;
+        internal static bool InfiniteAmmo;
 
         static string _iniPath;
         static DateTime _iniStamp = DateTime.MinValue;
@@ -30,7 +31,7 @@ namespace DaveToggles
             Log = Logger;
             _iniPath = Path.Combine(Paths.ConfigPath, "dave_toggles.ini");
             if (!File.Exists(_iniPath))
-                File.WriteAllText(_iniPath, "infinite_oxygen=0\nno_weight=0\n");
+                File.WriteAllText(_iniPath, "infinite_oxygen=0\nno_weight=0\ninfinite_ammo=0\n");
             ReloadIfChanged(force: true);
 
             var h = new Harmony(GUID);
@@ -38,6 +39,7 @@ namespace DaveToggles
             PatchSafe(h, typeof(Patch_BreathHandlerUpdate));
             PatchSafe(h, typeof(Patch_CheckOverloaded));
             PatchSafe(h, typeof(Patch_RefreshOverweight));
+            PatchSafe(h, typeof(Patch_DecreaseBullet));
             Log.LogInfo("Dave Toggles загружен. Файл настроек: " + _iniPath);
         }
 
@@ -67,7 +69,7 @@ namespace DaveToggles
                 var stamp = File.GetLastWriteTimeUtc(_iniPath);
                 if (!force && stamp == _iniStamp) return;
                 _iniStamp = stamp;
-                bool oxy = false, w = false;
+                bool oxy = false, w = false, ammo = false;
                 foreach (var raw in File.ReadAllLines(_iniPath))
                 {
                     var line = raw.Trim();
@@ -78,10 +80,13 @@ namespace DaveToggles
                     bool on = val == "1" || val == "true" || val == "on" || val == "yes";
                     if (key == "infinite_oxygen") oxy = on;
                     else if (key == "no_weight") w = on;
+                    else if (key == "infinite_ammo") ammo = on;
                 }
                 if (oxy != InfiniteOxygen || force) Log.LogInfo("Бесконечный кислород: " + (oxy ? "ВКЛ" : "выкл"));
                 if (w != NoWeight || force) Log.LogInfo("Без перегруза: " + (w ? "ВКЛ" : "выкл"));
+                if (ammo != InfiniteAmmo || force) Log.LogInfo("Бесконечные патроны: " + (ammo ? "ВКЛ" : "выкл"));
                 if (w != NoWeight) _weightDirty = true;
+                InfiniteAmmo = ammo;
                 InfiniteOxygen = oxy;
                 NoWeight = w;
             }
@@ -180,6 +185,41 @@ namespace DaveToggles
         static void Prefix(ref float targetWeight)
         {
             if (Plugin.NoWeight) targetWeight = 0f;
+        }
+    }
+
+    // ---------- Патроны ----------
+
+    // Выстрел из ружья у игрока не тратит патрон; заодно магазин доливается до максимума.
+    [HarmonyPatch]
+    static class Patch_DecreaseBullet
+    {
+        static MethodInfo _isPlayer, _maxAmmo, _updateAmmo;
+
+        static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("GunWeaponHandler"), "DecreaseBullet");
+
+        static bool Prefix(object __instance)
+        {
+            if (!Plugin.InfiniteAmmo) return true;
+            try
+            {
+                var t = __instance.GetType();
+                if (_isPlayer == null)
+                {
+                    _isPlayer = AccessTools.PropertyGetter(t, "IsPlayersHandler");
+                    _maxAmmo = AccessTools.PropertyGetter(t, "m_MaxAmmo");
+                    _updateAmmo = AccessTools.Method(t, "UpdateAmmo", new[] { typeof(int) });
+                }
+                if (!(bool)_isPlayer.Invoke(__instance, null)) return true; // враги тратят как обычно
+                int max = (int)_maxAmmo.Invoke(__instance, null);
+                if (max > 0) _updateAmmo.Invoke(__instance, new object[] { max });
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Бесконечные патроны: " + e.Message);
+                return true;
+            }
         }
     }
 }
